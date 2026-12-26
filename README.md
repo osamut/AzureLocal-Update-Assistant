@@ -121,7 +121,7 @@ Go 1.22 以上が必要です。
 
 ```powershell
 go test ./...
-go build -trimpath -ldflags "-s -w -X main.version=v1.1.1" -o AzureLocalUpdateAssistant.exe .
+go build -trimpath -ldflags "-s -w -X main.version=v1.0.0" -o AzureLocalUpdateAssistant.exe .
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\collector-fixtures.ps1
 ```
 
