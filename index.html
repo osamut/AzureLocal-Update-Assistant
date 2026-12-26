@@ -1043,7 +1043,7 @@ function extensionPage() {
   if (isUpdating()) add(top, "div", "banner", "クラスターの更新中のため、Extension の変更はできません。");
   if (!sum.inv) return;
   const locked = !!busy || isUpdating(), byName = (p, q) => extensionTitle(p.x).localeCompare(extensionTitle(q.x));
-  const running = new Set(arr(get(a, "targets")).map(x => s(x, "type")));
+  const running = new Set(arr(get(a, "targets")).map(x => s(x, "type")).filter(Boolean));
   const broken = sum.list.filter(e => e.j.state === "repair" || e.j.state === "busy" || running.has(s(e.x, "type"))).sort(byName);
   const errors = panel("エラーの対応（" + (running.size ? "実行中 " + running.size + " 件、" : "") + "エラー " + sum.repair + " 件）", broken.length ? "この画面で操作するのは、エラーがある Extension だけです。" : "");
   if (!broken.length) add(errors, "p", "lead", "対応が必要なエラーはありません。");

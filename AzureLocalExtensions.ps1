@@ -378,7 +378,7 @@ function Get-AzureState {
         login = if ($azure.login) { [ordered]@{ mode = $azure.login.mode; url = $azure.login.url; userCode = $azure.login.userCode } } else { $null }
         busy = if ($azure.job) { $azure.action } else { '' }
         target = if ($azure.job -and $azure.request) { "$($azure.request.type)" } else { '' }
-        targets = if ($azure.job -and $azure.request) { @($(if ($azure.request.items) { $azure.request.items } else { $azure.request }) | ForEach-Object { [ordered]@{ type = "$($_.type)"; machines = @($_.machines) } }) } else { @() }
+        targets = [object[]]@(if ($azure.job -and $azure.request) { $(if ($azure.request.items) { $azure.request.items } else { $azure.request }) | ForEach-Object { [ordered]@{ type = "$($_.type)"; machines = @($_.machines) } } })
         startedUtc = if ($azure.job -and $azure.started) { $azure.started.ToString('o') } else { '' }
         message = "$($azure.progress.message)"
         log = if ($azure.job -and $azure.action -notin 'discover', 'list') { @($azure.progress.log) } else { @() }
