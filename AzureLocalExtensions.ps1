@@ -96,7 +96,8 @@ $extensionWorker = {
             [pscustomobject]@{ agent = $agent; services = $services; report = $report; reportedUtc = $reported; run = $run; error = ''
                 checkedUtc = [datetime]::UtcNow.ToString('o'); logUtc = $(if ($log) { $log.LastWriteTimeUtc.ToString('o') } else { '' }); installedUtc = $(if ($folder) { $folder.CreationTimeUtc.ToString('o') } else { '' }) }
         }
-        $guide = $null; try { $guide = Get-Content -LiteralPath (Join-Path (Split-Path $BackupDir) 'error-guide.json') -Raw -Encoding UTF8 | ConvertFrom-Json } catch {}
+        $guideRoot = Split-Path $BackupDir; if (-not (Test-Path -LiteralPath (Join-Path $guideRoot 'error-guide.json'))) { $guideRoot = Split-Path (Split-Path $guideRoot) }
+        $guide = $null; try { $guide = Get-Content -LiteralPath (Join-Path $guideRoot 'error-guide.json') -Raw -Encoding UTF8 | ConvertFrom-Json } catch {}
         foreach ($entry in @($map.Values)) {
             $names = @($guide.baseServices); if (-not $names) { $names = @('himds', 'GCArcService', 'ExtensionService') }
             $names = @($names) + @($guide.extensionServices.($entry.type) | Where-Object { $_ })

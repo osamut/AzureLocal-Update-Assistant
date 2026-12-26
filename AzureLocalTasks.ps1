@@ -414,6 +414,7 @@ function Get-StartedUpdate { @($script:records | Where-Object { $_.type -eq 'upd
 # Keeps the progress of a running update fresh, even while no browser is open.
 function Update-RunProgress {
     $task = $tasks.run
+    if (-not @($Nodes).Count) { return }
     if ($task.job -or ($task.completed -and ([datetime]::UtcNow - $task.completed).TotalSeconds -lt 15)) { return }
     $started = Get-StartedUpdate
     $recent = $started -and ([datetime]::UtcNow - ([datetimeoffset]"$($started.atUtc)").UtcDateTime).TotalMinutes -lt 15

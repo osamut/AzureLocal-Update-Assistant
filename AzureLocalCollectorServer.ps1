@@ -273,7 +273,7 @@ try {
             Update-RunProgress
             Complete-Connect
             Complete-Azure
-            if (-not $state.job -and -not $conn.needPassword -and ([datetime]::UtcNow - $state.completed).TotalSeconds -ge [Math]::Max(10, $RefreshSeconds)) { Start-Collection }
+            if (-not $state.job -and -not $conn.needPassword -and @($Nodes).Count -and ([datetime]::UtcNow - $state.completed).TotalSeconds -ge [Math]::Max(10, $RefreshSeconds)) { Start-Collection }
         } catch { Write-Log "Scheduler error: $($_.Exception.Message)" }
 
         if (-not $pending.Wait(500)) { continue }

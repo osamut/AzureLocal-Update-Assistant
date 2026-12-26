@@ -11,3 +11,8 @@ last-errors.txt
 server.log
 extension-backup/
 azurelocal-report-*.html
+
+# build output and files unpacked by the exe
+dist/
+*.exe
+AzureLocalUpdateAssistant-files/

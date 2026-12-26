@@ -4,7 +4,15 @@
 ドメイン参加の管理マシンにドメイン管理者でサインインし、フォルダー一式をコピーして
 次を実行します。
 
-    C:\Temp\AzureLocal-Update-Assistant\Start-Assistant.cmd
+    AzureLocalUpdateAssistant.exe   （ダブルクリックで起動できます）
+
+exe は、同じ場所の AzureLocalUpdateAssistant-files フォルダーにファイルを展開して実行します。
+設定と履歴もそこに保存されます。新しい版の exe に置き換えても消えません。
+オプション: -nodes NODE1,NODE2 / -port 番号 / -ask-credential / -no-browser / -version
+exe を使わない場合は Start-Assistant.cmd を実行します。
+ソースからのビルドは、Go 1.22 以上で次を実行します。
+    go test ./...
+    go build -trimpath -ldflags "-s -w -X main.version=v1.1.0" -o AzureLocalUpdateAssistant.exe .
 
 初回は「接続設定」でクラスター名を入力します。起動時に指定することもできます。
 
