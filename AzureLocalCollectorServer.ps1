@@ -241,7 +241,7 @@ function Get-StatusJson {
         hasSnapshot = [bool]$state.json
         lastError = $state.lastError
         refreshSeconds = $RefreshSeconds
-        tasks = [ordered]@{ recheck = (Get-TaskState 'recheck'); update = (Get-TaskState 'update'); live = (Get-TaskState 'live'); progress = (Get-TaskState 'progress'); override = (Get-TaskState 'override'); run = (Get-TaskState 'run') }
+        tasks = [ordered]@{ recheck = (Get-TaskState 'recheck'); update = (Get-TaskState 'update'); live = (Get-TaskState 'live'); progress = (Get-TaskState 'progress'); override = (Get-TaskState 'override'); run = (Get-TaskState 'run'); recover = (Get-TaskState 'recover'); resumenode = (Get-TaskState 'resumenode') }
         rechecks = @($rechecks.Values)
         records = @($records)
         precheck = [ordered]@{

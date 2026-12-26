@@ -14,7 +14,7 @@ exe は、同じ場所の AzureLocalUpdateAssistant-files フォルダーにフ�
 exe を使わない場合は Start-Assistant.cmd を実行します。
 ソースからのビルドは、Go 1.22 以上で次を実行します。
     go test ./...
-    go build -trimpath -ldflags "-s -w -X main.version=v1.0.0" -o AzureLocalUpdateAssistant.exe .
+    go build -trimpath -ldflags "-s -w -X main.version=v1.0.2" -o AzureLocalUpdateAssistant.exe .
 
 初回は「接続設定」でクラスター名を入力します。起動時に指定することもできます。
 
@@ -37,6 +37,11 @@ exe を使わない場合は Start-Assistant.cmd を実行します。
 画面の「接続設定」で、接続するクラスター（クラスター名）と管理者ユーザーを変更できます。
 パスワードは保存しないため、別のユーザーを指定した場合は、起動のたびに入力します。
 保存した設定は、起動時の -Nodes より優先します。戻すには connection.json を削除します。
+
+更新が途中で止まった場合（プレビュー）
+更新のインストールが途中で失敗すると、「② 更新作業」の「更新の進み具合」の下に「止まった更新の対応」の小さな枠が追加されます。ノードごとの版と状態、止まった工程、CAU の記録、
+再実行の前の条件を確認します。一時停止中のノードの解除（役割を戻すかを選べます）と、中断したところからの再実行ができます。
+原因の推測、自動の修復、ノードの再起動はしません。実際に失敗した更新での動作確認はしていません。
 
 4. Extension の状態
 「③ Extension の状態」は、各ノードの Azure Arc Extension の版と状態を表示し、エラーの修復を行います。

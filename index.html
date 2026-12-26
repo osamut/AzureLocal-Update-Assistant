@@ -199,6 +199,8 @@ function updateBlockers(kind, u) {
   if (get(get(server, "precheck"), "running")) reasons.push("ヘルスチェックを実行中です");
   if (kind === "prepare" && !["ready", "readytoinstall", "healthcheckfailed", "healthcheckexpired", "preparationfailed", "downloadfailed"].includes(state)) reasons.push("この状態では準備できません");
   if (kind === "resume" && state !== "installationfailed") reasons.push("インストールに失敗した更新だけが対象です");
+  const checked = get(get(get(server, "tasks"), "recover"), "result");
+  if (kind === "resume" && checked) judgeRecovery(checked).blocked.forEach(c => reasons.push(c.detail));
   if (kind === "install") {
     const crit = updateFailures(u).some(i => sevRank(i) === 3);
     if (crit) reasons.push("重大な失敗が残っています");
@@ -286,7 +288,9 @@ function reportData() {
     updateStepFailures: stepFailures(),
     runHistory: arr(get(data, "runHistory")),
     adminRecords: arr(get(server, "records")),
-    collectionErrors: arr(get(data, "errors"))
+    collectionErrors: arr(get(data, "errors")),
+    recovery: get(get(get(server, "tasks"), "recover"), "result") || null,
+    updateSteps: arr(get(currentRun().update, "steps")).filter(x => !/success|skip/i.test(s(x, "status")))
   };
 }
 function exportDialog() {
@@ -699,7 +703,7 @@ function impactPanel(run) {
 let stepsTop = null; // null: follow the running step; a number: where the user scrolled to
 function stepsPanel(run) {
   const tree = stepTree(run.update);
-  if (run.phase === "idle" || !tree.steps.length) return;
+  if (run.phase === "idle" || (!tree.steps.length && !needsRecovery(run))) return;
   const p = panel("更新の進み具合", "上から順に実行します。実行中とエラーの工程は、中の手順も表示します。枠の中をスクロールできます。");
   const tools = add(p, "div", "row end"), d = add(p, "div", "stepbox");
   d.tabIndex = 0; d.setAttribute("aria-label", "更新の工程の一覧");
@@ -721,6 +725,112 @@ function stepsPanel(run) {
   d.scrollTop = placed; placed = d.scrollTop;
   d.addEventListener("scroll", () => { if (Math.abs(d.scrollTop - placed) > 4) { stepsTop = d.scrollTop; placed = d.scrollTop; } });
   if (now) button(tools, "いまの工程を表示", "small", () => { stepsTop = null; placed = current(); d.scrollTop = placed; placed = d.scrollTop; });
+  recoveryBox(p, run);
+}
+/* ---------- recovery after an interrupted update (preview) ---------- */
+const buildOrder = (a, b) => String(a).localeCompare(String(b), "en", { numeric: true });
+// Only facts from the nodes, the update steps and the CAU report. "stop" items block the re-run, the others are shown as cautions.
+function judgeRecovery(result, run) {
+  const machines = arr(get(result, "machines")), c = get(result, "cluster");
+  const read = machines.filter(m => !s(m, "error")), newest = read.map(m => s(m, "build")).sort(buildOrder).pop() || "";
+  const clusterNodes = arr(get(c, "nodes")), storage = arr(get(c, "storage"));
+  const nodes = machines.map(m => {
+    const name = s(m, "name"), n = clusterNodes.find(x => low(s(x, "name")) === low(name)), unit = storage.find(x => low(s(x, "name")) === low(name));
+    return { name, error: s(m, "error"), build: s(m, "build"), behind: !s(m, "error") && s(m, "build") !== newest, state: s(n, "state"), maintenance: /maintenance/i.test(s(unit, "op")), reboot: get(m, "rebootPending") === true, bootUtc: s(m, "bootUtc"), service: s(m, "clusterService") };
+  }).sort((a, b) => buildOrder(a.name, b.name));
+  const list = v => v.map(x => x.name).join("、");
+  const unread = nodes.filter(n => n.error), down = nodes.filter(n => /down|joining/i.test(n.state)), paused = nodes.filter(n => /paused/i.test(n.state)), reboot = nodes.filter(n => n.reboot), maint = nodes.filter(n => n.maintenance);
+  const jobs = arr(get(c, "jobs")), disks = arr(get(c, "disks")), errors = arr(get(c, "errors")), cau = s(c, "cau");
+  const check = (name, ok, detail, stop) => ({ name, ok, detail: ok ? "" : detail, stop: !ok && !!stop });
+  const checks = [
+    check("すべてのノードから情報を取得できる", !unread.length, list(unread) + " に接続できません", true),
+    check("停止しているノードがない", !down.length, list(down) + " が停止または参加中です", true),
+    check("CAU が実行中でない", cau === "idle", cau === "running" ? "CAU の実行中です。終わるまで待ちます" : "CAU の実行状況を確認できません", cau === "running"),
+    check("一時停止中のノードがない", !paused.length, list(paused) + " が一時停止中です"),
+    check("再起動待ちのノードがない", !reboot.length, list(reboot) + " が再起動を待っています"),
+    check("記憶域がメンテナンス モードでない", !maint.length, list(maint) + " がメンテナンス モードです"),
+    check("仮想ディスクが正常", !disks.length && !errors.some(e => /仮想ディスク/.test(e)), disks.length ? disks.join("、") : "確認できません"),
+    check("記憶域の修復ジョブが残っていない", !jobs.length && !errors.some(e => /ジョブ/.test(e)), jobs.length ? jobs.join("、") : "確認できません")
+  ];
+  return { nodes, newest, mixed: read.some(m => s(m, "build") !== newest), paused, checks, blocked: checks.filter(x => x.stop), errors };
+}
+// Newest CAU report among the nodes, and whether it belongs to the failed run.
+function cauReport(result, startUtc) {
+  const report = arr(get(result, "machines")).map(m => get(m, "report")).filter(Boolean).sort((a, b) => s(a, "atUtc").localeCompare(s(b, "atUtc"))).pop();
+  if (!report) return { report: null, related: false, failed: [] };
+  const related = !startUtc || Date.parse(s(report, "atUtc")) >= Date.parse(startUtc) - 300000;
+  return { report, related, failed: arr(get(report, "nodes")).filter(n => !/^succeeded$/i.test(s(n, "status")) || Number(s(n, "failed")) > 0) };
+}
+const stoppedInCau = path => path.length ? path.some(x => /\bCAU\b|cluster.?aware/i.test(x.name)) : null;
+let recoverAsked = "";
+const askRecover = () => post("/api/task", { task: "recover" }).then(async r => { server = await r.json(); signature = ""; render(); }).catch(() => {});
+function resumeNodeDialog(node) {
+  dialog("ノードの一時停止を解除: " + node, (d, close) => {
+    add(d, "div", "banner", "Resume-ClusterNode を実行します。記憶域がメンテナンス モードの場合は、先に解除します。");
+    add(d, "p", "", "公式の継続手順は「更新の再実行」です。一時停止の理由（保守作業など）が分からない場合は、実行しないでください。");
+    const f = add(d, "label"), back = add(f, "input"); back.type = "checkbox"; back.checked = true; add(f, "span", "", "一時停止（ドレイン）で移動した役割を、このノードに戻す（フェールバック）");
+    add(d, "p", "muted", "戻すと、仮想マシンがこのノードへ移動します。すでに解除した後からは、この操作では戻せません。");
+    const l = add(d, "label"), ok = add(l, "input"); ok.type = "checkbox"; add(l, "span", "", node + " で作業中の人がいないことを確認しました");
+    const r = add(d, "div", "row end"); button(r, "キャンセル", "", close);
+    const go = button(r, "解除する", "primary", async () => { go.disabled = true; close(); await post2("/api/task", { task: "resumenode", node, failback: back.checked }); });
+    go.disabled = true; ok.addEventListener("change", () => { go.disabled = !ok.checked; });
+  });
+}
+// Added only when an installation stopped partway; otherwise the page stays as it was.
+const needsRecovery = run => run.phase === "failed" && /^installationfailed$/i.test(s(run.update, "state"));
+let recoverOpen = false;
+// A small box under the step list; the rest of the page stays as it is.
+function recoveryBox(parent, run) {
+  if (!needsRecovery(run)) { recoverAsked = ""; return; }
+  const task = get(get(server, "tasks"), "recover"), action = get(get(server, "tasks"), "resumenode"), result = get(task, "result");
+  const key = s(run.update, "version") + s(run.update, "startUtc");
+  if (recoverAsked !== key && !get(task, "running")) { recoverAsked = key; askRecover(); }
+  const p = add(parent, "div", "ext-card bad-b recover");
+  const head = add(p, "div", "head"); add(add(head, "div", "title"), "span", "", "止まった更新の対応（プレビュー）");
+  const tools = add(head, "div", "row");
+  iconButton(tools, "redo", get(task, "running") ? "調べています..." : "状態を調べ直す", "small", askRecover).disabled = !!get(task, "running");
+  if (s(task, "error")) add(p, "div", "banner bad", "調べられませんでした: " + s(task, "error"));
+  if (get(action, "running")) add(p, "div", "banner", "一時停止を解除しています...");
+  else if (s(action, "error")) add(p, "div", "banner bad", s(action, "error"));
+  else if (s(get(action, "result"), "detail")) add(p, "div", "banner", s(get(action, "result"), "node") + ": " + s(get(action, "result"), "detail"));
+  if (!result) { add(p, "div", "muted", "ノードの状態を調べています..."); return; }
+  const r = judgeRecovery(result, run), busy = run.phase === "starting" || run.phase === "running";
+  const tree = stepTree(run.update), inCau = stoppedInCau(tree.path), cau = cauReport(result, s(run.update, "startUtc"));
+
+  const t = table(p, ["ノード", "OS の版", "状態"]);
+  r.nodes.forEach(n => {
+    const tr = add(t, "tr"); add(add(tr, "td"), "b", "", n.name);
+    if (n.error) { add(tr, "td", "bad", "取得できません: " + n.error).colSpan = 2; return; }
+    const v = add(tr, "td", "", n.build + " "); if (r.mixed) pill(v, n.behind ? "古い版" : "新しい版", n.behind ? "warn" : "good");
+    const state = add(tr, "td"); pill(state, /^up$/i.test(n.state) ? "参加中" : /paused/i.test(n.state) ? "一時停止" : n.state || "不明", /^up$/i.test(n.state) ? "good" : "bad");
+    if (n.reboot) pill(state, "再起動待ち", "warn"); if (n.maintenance) pill(state, "記憶域がメンテナンス中", "warn");
+  });
+  add(p, "div", "", (inCau === null ? "止まった工程を読み取れません。" : inCau ? "工程名では、CAU（ノードを順に更新する処理）の中で止まっています。" : "工程名では、CAU ではなく Azure Local の更新処理で止まっています。") + (cau.report && cau.related && cau.failed.length ? " CAU の記録で失敗: " + cau.failed.map(n => s(n, "node")).join("、") : ""));
+  const issues = r.checks.filter(c => !c.ok);
+  if (!issues.length) add(p, "div", "good", "ノードと記憶域に、再実行を妨げる問題は見つかりません。");
+  else { const ul = add(p, "ul"); issues.forEach(c => add(ul, "li", c.stop ? "bad" : "warn", (c.stop ? "再実行できません: " : "注意: ") + c.detail)); }
+  add(p, "div", "muted", "注意の内容に対処してから再実行します。同じ工程で 2 回止まる場合は、サポートに相談してください。");
+
+  const ops = add(p, "div", "row");
+  r.paused.forEach(n => { iconButton(ops, "wrench", n.name + " の一時停止を解除", "small", () => resumeNodeDialog(n.name)).disabled = busy || !!get(action, "running") || s(get(result, "cluster"), "cau") === "running"; });
+  const why = updateBlockers("resume", run.update);
+  iconButton(ops, "redo", "中断したところから再実行", "small primary", () => updateDialog("resume", run.update)).disabled = !!why.length;
+  iconButton(ops, "export", "サポート向けにエクスポート", "small", exportDialog);
+  if (why.length) add(p, "div", "muted", why.join("、"));
+
+  const d = add(p, "details"); d.open = recoverOpen; d.addEventListener("toggle", () => { recoverOpen = d.open; });
+  add(d, "summary", "", "詳しい内容（CAU の記録、確認項目）");
+  add(d, "div", "muted", "取得: " + when(s(result, "atUtc")) + "（読み取りのみ）");
+  if (!cau.report) add(d, "div", "", "CAU の記録（CauReport）はありません。");
+  else {
+    add(d, "div", "", "直近の CAU の記録: " + when(s(cau.report, "atUtc")) + (cau.related ? "" : "。失敗した更新より前の記録のため、今回の原因とは関係がない可能性があります。"));
+    const ct = table(d, ["ノード", "CAU の結果", "インストール（コード）", "適用後の版"]);
+    arr(get(cau.report, "nodes")).forEach(n => { const tr = add(ct, "tr"); add(tr, "td", "", s(n, "node")); pill(add(tr, "td"), s(n, "status"), /^succeeded$/i.test(s(n, "status")) ? "good" : "bad"); add(tr, "td", "", s(n, "codes")); add(tr, "td", "", s(n, "after").replace(";UBR:", ".")); });
+    [["全体", s(cau.report, "error")], ...arr(get(cau.report, "nodes")).map(n => [s(n, "node"), s(n, "error")])].filter(e => e[1]).forEach(([who, text]) => add(d, "div", "muted", "CAU のエラーの原文（" + who + "）: " + text));
+  }
+  const ck = table(d, ["確認", "結果"]);
+  r.checks.forEach(c => { const tr = add(ck, "tr"); add(tr, "td", "", c.name); pill(add(tr, "td"), c.ok ? "OK" : c.stop ? "再実行できません" : "注意", c.ok ? "good" : c.stop ? "bad" : "warn"); });
+  r.errors.forEach(e => add(d, "div", "muted", "取得できない情報: " + e));
 }
 function updatePage() {
   const run = runPanel(), busy = run.phase === "starting" || run.phase === "running";
@@ -919,7 +1029,7 @@ function summaryPage() {
   const rec = panel("このツールでの操作と確認の記録");
   const records = arr(get(server, "records")).slice().reverse();
   if (!records.length) add(rec, "p", "muted", "記録はありません。");
-  else { const t2 = table(rec, ["日時", "種類", "対象", "結果・メモ"]); records.slice(0, 40).forEach(x => { const tr = add(t2, "tr"); add(tr, "td", "", when(s(x, "atUtc"))); add(tr, "td", "", { recheck: "再確認", ack: "確認済み", update: "更新操作", override: "テスト用の書き換え", extension: "Extension の操作" }[s(x, "type")] || s(x, "type")); add(tr, "td", "", s(x, "what") + (s(x, "type") === "update" ? "（" + s(x, "id") + "）" : "")); add(tr, "td", "", (["ack", "override"].includes(s(x, "type")) ? "" : get(x, "ok") ? "OK " : "NG ") + (s(x, "type") === "extension" ? plainResult(s(x, "detail")) : s(x, "detail"))); }); }
+  else { const t2 = table(rec, ["日時", "種類", "対象", "結果・メモ"]); records.slice(0, 40).forEach(x => { const tr = add(t2, "tr"); add(tr, "td", "", when(s(x, "atUtc"))); add(tr, "td", "", { recheck: "再確認", ack: "確認済み", update: "更新操作", override: "テスト用の書き換え", extension: "Extension の操作", recover: "更新の継続の操作" }[s(x, "type")] || s(x, "type")); add(tr, "td", "", s(x, "what") + (s(x, "type") === "update" ? "（" + s(x, "id") + "）" : "")); add(tr, "td", "", (["ack", "override"].includes(s(x, "type")) ? "" : get(x, "ok") ? "OK " : "NG ") + (s(x, "type") === "extension" ? plainResult(s(x, "detail")) : s(x, "detail"))); }); }
 }
 
 /* ---------- page: extensions ---------- */
@@ -1307,7 +1417,7 @@ async function poll() {
     drainQueue();
     const tasks = get(server, "tasks");
     const azKey = [get(az(), "revision"), s(az(), "busy"), get(az(), "signedIn")];
-    const next = page === "settings" ? JSON.stringify([get(server, "connection"), azKey]) : page === "extension" ? JSON.stringify([azKey, s(az(), "message"), isUpdating()]) : JSON.stringify([azKey, get(get(server, "connection"), "needPassword"), isUpdating(), page === "check" ? stepTree(currentRun().update).path.map(x => x.name) : null, loadedStamp, queue.length, recheckingId(), get(get(tasks, "recheck"), "running"), get(get(tasks, "update"), "running"), get(get(tasks, "update"), "completedUtc"), arr(get(server, "rechecks")).map(x => s(x, "atUtc")), arr(get(server, "records")).length, get(get(server, "precheck"), "running"), !!get(server, "collecting"), get(get(tasks, "progress"), "completedUtc"), get(get(tasks, "override"), "running"), get(get(tasks, "override"), "completedUtc"), page === "update" ? [get(get(tasks, "live"), "completedUtc"), get(get(tasks, "live"), "error"), get(get(tasks, "run"), "completedUtc"), get(get(tasks, "run"), "error"), currentRun().phase, Math.floor(Date.now() / 60000)] : null]);
+    const next = page === "settings" ? JSON.stringify([get(server, "connection"), azKey]) : page === "extension" ? JSON.stringify([azKey, s(az(), "message"), isUpdating()]) : JSON.stringify([azKey, get(get(server, "connection"), "needPassword"), isUpdating(), page === "check" ? stepTree(currentRun().update).path.map(x => x.name) : null, loadedStamp, queue.length, recheckingId(), get(get(tasks, "recheck"), "running"), get(get(tasks, "update"), "running"), get(get(tasks, "update"), "completedUtc"), arr(get(server, "rechecks")).map(x => s(x, "atUtc")), arr(get(server, "records")).length, get(get(server, "precheck"), "running"), !!get(server, "collecting"), get(get(tasks, "progress"), "completedUtc"), get(get(tasks, "override"), "running"), get(get(tasks, "override"), "completedUtc"), page === "update" ? [get(get(tasks, "live"), "completedUtc"), get(get(tasks, "live"), "error"), get(get(tasks, "run"), "completedUtc"), get(get(tasks, "run"), "error"), currentRun().phase, Math.floor(Date.now() / 60000), ["recover", "resumenode"].map(n => [get(get(tasks, n), "running"), get(get(tasks, n), "completedUtc")])] : null]);
     if (next !== signature && !$("dialog").open) { signature = next; render(); }
     requestLive();
     requestProgress();
@@ -1392,6 +1502,13 @@ function selfTest() {
   test("版の比較は数値順", judgeExtension({ latest: "1.10.0", nodes: [node("a", "1.9.0")] }, ["a"]).newer);
   test("仮想ディスクの並び順", ["b", "UserStorage_10", "Infrastructure_1", "A", "UserStorage_2", "ClusterPerformanceHistory"].sort(diskOrder).join() === "ClusterPerformanceHistory,Infrastructure_1,UserStorage_2,UserStorage_10,A,b");
   test("工程の階層を画面に渡す", stepTree({ steps: [{ depth: 1, name: "A" }, { depth: 2, name: "Update OS" }] }).roots[0].children[0].name === "Update OS");
+  const rec = (over = {}) => judgeRecovery({ machines: [{ name: "A", build: "26100.2" }, { name: "B", build: "26100.1" }], cluster: { nodes: [{ name: "A", state: "Up" }, { name: "B", state: "Paused" }], storage: [], jobs: [], disks: [], cau: "idle", errors: [], ...over } });
+  test("対処の枠はインストール失敗のときだけ", needsRecovery({ phase: "failed", update: { state: "InstallationFailed" } }) && [["idle", "Installed"], ["running", "Installing"], ["done", "Installed"], ["failed", "PreparationFailed"]].every(([phase, state]) => !needsRecovery({ phase, update: { state } })));
+  test("版の混在と一時停止を示す", rec().mixed && rec().nodes[1].behind && rec().paused[0].name === "B" && !rec().blocked.length);
+  test("CAU の実行中は再実行しない", rec({ cau: "running" }).blocked.length === 1 && !rec({ cau: "unknown" }).blocked.length && !rec({ cau: "unknown" }).checks[2].ok);
+  test("停止ノードと未接続は再実行しない", rec({ nodes: [{ name: "A", state: "Down" }] }).blocked.length === 1 && judgeRecovery({ machines: [{ name: "A", error: "x" }], cluster: { cau: "idle" } }).blocked.length === 1);
+  test("失敗前の CAU の記録は区別する", !cauReport({ machines: [{ report: { atUtc: "2026-01-01T00:00:00Z", nodes: [] } }] }, "2026-02-01T00:00:00Z").related);
+  test("CAU の内外を工程名で判定", stoppedInCau([st("Perform combined CAU update", "Error")]) === true && stoppedInCau([st("Update cloud management", "Error")]) === false && stoppedInCau([]) === null);
   test("影響のある工程の前を判定", impactPhase([st("Perform update", "InProgress", [st("Update OS", ""), st("Perform combined CAU update", "")])]) === "before");
   test("影響のある工程の実行中を判定", impactPhase([st("Update OS", "InProgress")]) === "now" && !impactSteps([st("Cluster-Aware Updating health check", "")]).length);
   const range = [st("Post", ""), st("Update OS", "Success"), st("Perform combined CAU update", "Skipped"), st("Update cluster registration services", "InProgress"), st("Update the Solution Builder Extension (SBE)", ""), st("Update cloud management", "")];

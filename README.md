@@ -60,6 +60,18 @@ exe には署名がないため、Windows の SmartScreen の警告が出るこ�
 
 公式の更新手段は Azure Portal (Azure Update Manager) と PowerShell です。このようなサードパーティ ツールからの更新は Microsoft のサポート対象外です。
 
+### 更新が途中で止まった場合 (プレビュー)
+
+更新のインストールが途中で失敗すると、「② 更新作業」の「更新の進み具合」の下に「**止まった更新の対応**」の小さな枠が追加され、自動で調査します。失敗していないときは、この枠は表示されません。
+
+1. **ノードごとの状態**: OS の版 (更新済みと未更新の混在)、一時停止や停止、再起動待ち
+2. **どこで止まったか**: 工程名から、CAU の中か Azure Local の更新処理かを示します。各ノードの CAU の記録 (CauReport) も表示します
+3. **再実行の前の確認**: ノード、CAU、記憶域の条件を一覧にします
+4. **継続する**: 一時停止中のノードの解除 (役割を戻すかを選べます) と、「中断したところから再実行」(公式の `Start-SolutionUpdate`)
+
+原因の推測や自動の修復は行いません。ノードの再起動もしません。解決できない場合は、エクスポートした内容とログを添えてサポートに相談してください。
+**この機能は、実際に失敗した更新での動作確認をしていません。**
+
 ### ③ Extension の状態 — 版とエラーを確認する
 
 Azure へのサインインが必要です。
@@ -121,7 +133,7 @@ Go 1.22 以上が必要です。
 
 ```powershell
 go test ./...
-go build -trimpath -ldflags "-s -w -X main.version=v1.0.0" -o AzureLocalUpdateAssistant.exe .
+go build -trimpath -ldflags "-s -w -X main.version=v1.0.2" -o AzureLocalUpdateAssistant.exe .
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\collector-fixtures.ps1
 ```
 

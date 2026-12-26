@@ -308,6 +308,93 @@ $taskWorker = {
             return (Invoke-Command -Session $session -ScriptBlock ([scriptblock]::Create($OverrideText)) -ArgumentList $Arguments.action, $Arguments.version, ([bool]$Arguments.restartService), @($Arguments.rules) | Select-Object action, count, before, after, restarted)
         } finally { Remove-PSSession $session -ErrorAction SilentlyContinue }
     }
+    if ($Name -eq 'recover') {
+        # Read only. Every node is asked directly, so no credential has to be passed on between nodes.
+        $recoverProbe = {
+            $ErrorActionPreference = 'Stop'
+            $v = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
+            $report = $null; $reportError = ''
+            try {
+                $file = Get-ChildItem C:\Windows\Cluster\Reports -Filter 'CauReport-*.xml' -ErrorAction SilentlyContinue | Sort-Object Name | Select-Object -Last 1
+                if ($file) {
+                    [xml]$x = Get-Content -LiteralPath $file.FullName -Raw -Encoding UTF8
+                    $z = 'http://schemas.microsoft.com/2003/10/Serialization/'
+                    $ids = @{}; foreach ($e in $x.SelectNodes('//*')) { $id = $e.GetAttribute('Id', $z); if ($id) { $ids[$id] = $e } }
+                    function Value($parent, $name) {
+                        $e = $parent.SelectSingleNode("*[local-name()='$name']"); if (-not $e) { return '' }
+                        $ref = $e.GetAttribute('Ref', $z); if ($ref -and $ids[$ref]) { $e = $ids[$ref] }
+                        $text = (@($e.SelectNodes('.//text()') | ForEach-Object { $_.Value }) -join ' ') -replace '\s+', ' '
+                        if ($text.Length -gt 600) { $text.Substring(0, 600) } else { $text }
+                    }
+                    $cluster = $x.SelectSingleNode("//*[local-name()='ClusterResult']")
+                    $results = @(foreach ($r in $x.SelectNodes("//*[local-name()='NodeResult']")) {
+                        $installs = @($r.SelectNodes("*[local-name()='InstallResults']/*[local-name()='UpdateInstallResult']"))
+                        $name = ''; if ($installs) { $name = Value $installs[0] 'NodeName' }
+                        if (-not $name) { $n = $r.SelectSingleNode("*[local-name()='Node']"); if ($n) { $name = Value $n 'NodeName' } }
+                        [pscustomobject]@{ node = $name; status = (Value $r 'Status'); failed = (Value $r 'NumberOfFailedUpdates'); after = (Value $r 'OSBuildAfterUpdate'); error = (Value $r 'ErrorRecordData')
+                            codes = (@($installs | ForEach-Object { "$(Value $_ 'UpdateResultCode') ($(Value $_ 'ErrorCode'))" }) -join ', ') }
+                    })
+                    $at = ''; if ($file.BaseName -match '(\d{14})$') { $at = [datetime]::ParseExact($Matches[1], 'yyyyMMddHHmmss', [Globalization.CultureInfo]::InvariantCulture).ToString('s') + 'Z' }
+                    $report = [pscustomobject]@{ file = $file.Name; atUtc = $at; error = $(if ($cluster) { Value $cluster 'ErrorRecordData' } else { '' }); nodes = $results }
+                }
+            } catch { $reportError = $_.Exception.Message }
+            [pscustomobject]@{
+                build = "$($v.CurrentBuild).$($v.UBR)"; bootUtc = (Get-CimInstance Win32_OperatingSystem).LastBootUpTime.ToUniversalTime().ToString('s') + 'Z'
+                rebootPending = (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending') -or (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired')
+                clusterService = "$((Get-Service ClusSvc -ErrorAction SilentlyContinue).Status)"; report = $report; reportError = $reportError
+            }
+        }
+        $clusterProbe = {
+            $errors = @()
+            function Try-Get($label, $block) { try { @(& $block) } catch { $script:errors += "${label}: $($_.Exception.Message)"; @() } }
+            $nodes = Try-Get 'ノード' { Get-ClusterNode -ErrorAction Stop | ForEach-Object { [pscustomobject]@{ name = "$($_.Name)"; state = "$($_.State)"; drain = "$($_.DrainStatus)" } } }
+            $storage = Try-Get '記憶域' { Get-StorageFaultDomain -Type StorageScaleUnit -ErrorAction Stop | ForEach-Object { [pscustomobject]@{ name = "$($_.FriendlyName)"; op = "$($_.OperationalStatus -join ',')" } } }
+            $jobs = Try-Get '記憶域ジョブ' { Get-StorageJob -ErrorAction Stop | Where-Object { "$($_.JobState)" -ne 'Completed' } | ForEach-Object { "$($_.Name) $($_.JobState) $([int]$_.PercentComplete)%" } }
+            $disks = Try-Get '仮想ディスク' { Get-VirtualDisk -ErrorAction Stop | Where-Object { "$($_.HealthStatus)" -ne 'Healthy' } | ForEach-Object { "$($_.FriendlyName) $($_.HealthStatus)" } }
+            $cau = 'unknown'; try { $run = Get-CauRun -ClusterName (Get-Cluster).Name -ErrorAction Stop; $cau = if ("$run" -match 'RunNotInProgress') { 'idle' } else { 'running' } } catch { $errors += "CAU: $($_.Exception.Message)" }
+            [pscustomobject]@{ nodes = $nodes; storage = $storage; jobs = $jobs; disks = $disks; cau = $cau; errors = $errors }
+        }
+        $machines = @(); $cluster = $null
+        foreach ($node in $Nodes) {
+            $session = $null
+            try {
+                $session = Open-Node $node
+                $m = Invoke-Command -Session $session -ScriptBlock $recoverProbe | Select-Object build, bootUtc, rebootPending, clusterService, report, reportError
+                $m | Add-Member -NotePropertyName name -NotePropertyValue (($node -split '\.')[0])
+                $m | Add-Member -NotePropertyName error -NotePropertyValue ''
+                $machines += $m
+                if (-not $cluster) { $cluster = Invoke-Command -Session $session -ScriptBlock $clusterProbe | Select-Object nodes, storage, jobs, disks, cau, errors }
+            } catch { $machines += [pscustomobject]@{ name = ($node -split '\.')[0]; error = $_.Exception.Message } }
+            finally { if ($session) { Remove-PSSession $session -ErrorAction SilentlyContinue } }
+        }
+        if (-not $cluster) { throw (@($machines | ForEach-Object { "$($_.name): $($_.error)" }) -join ' / ') }
+        return [pscustomobject]@{ atUtc = [datetime]::UtcNow.ToString('o'); machines = $machines; cluster = $cluster }
+    }
+    if ($Name -eq 'resumenode') {
+        # Brings a paused node back. The conditions are checked again on the cluster right before.
+        $target = "$($Arguments.node)"
+        if ($target -notmatch '^[\w.-]+$') { throw 'ノード名が正しくありません' }
+        $failback = [bool]($Arguments.failback -eq $true)
+        $session = Open-AnyNode
+        try {
+            return (Invoke-Command -Session $session -ArgumentList $target, $failback -ScriptBlock {
+                param($Node, $Failback)
+                $ErrorActionPreference = 'Stop'
+                if ("$(Get-CauRun -ClusterName (Get-Cluster).Name)" -notmatch 'RunNotInProgress') { throw '開始しません: CAU の実行中です' }
+                $busy = @(Get-SolutionUpdate | Where-Object { "$($_.State)" -match '^(Installing|Preparing|Downloading|HealthChecking)$' })
+                if ($busy) { throw "開始しません: 更新が実行中です ($($busy[0].State))" }
+                $state = "$((Get-ClusterNode -Name $Node).State)"
+                if ($state -ne 'Paused') { throw "開始しません: $Node は一時停止中ではありません ($state)" }
+                $unit = @(Get-StorageFaultDomain -Type StorageScaleUnit | Where-Object { "$($_.FriendlyName)" -eq $Node })
+                $storage = ''
+                if ($unit -and "$($unit[0].OperationalStatus)" -match 'Maintenance') { $unit[0] | Disable-StorageMaintenanceMode; $storage = '記憶域のメンテナンス モードを解除し、' }
+                $mode = if ($Failback) { 'Immediate' } else { 'NoFailback' }
+                Resume-ClusterNode -Name $Node -Failback $mode | Out-Null
+                $roles = if ($Failback) { '移動していた役割を戻すよう指示しました。戻り終わるまで時間がかかります' } else { '役割は戻していません' }
+                [pscustomobject]@{ node = $Node; detail = "${storage}ノードの一時停止を解除しました（今の状態: $((Get-ClusterNode -Name $Node).State)）。$roles" }
+            } | Select-Object node, detail)
+        } finally { Remove-PSSession $session -ErrorAction SilentlyContinue }
+    }
     if ($Name -eq 'update') {
         # Uses only the official cmdlets, after re-reading the live state on the node.
         $session = Open-AnyNode
@@ -343,7 +430,7 @@ $taskWorker = {
 }
 
 $tasks = @{}
-foreach ($name in 'recheck', 'live', 'update', 'progress', 'override', 'run') { $tasks[$name] = @{ job = $null; handle = $null; args = $null; started = $null; completed = $null; result = $null; error = $null } }
+foreach ($name in 'recheck', 'live', 'update', 'progress', 'override', 'run', 'recover', 'resumenode') { $tasks[$name] = @{ job = $null; handle = $null; args = $null; started = $null; completed = $null; result = $null; error = $null } }
 $rechecks = @{}
 $recordsPath = Join-Path $PSScriptRoot 'admin-records.json'
 $records = @()
@@ -358,6 +445,7 @@ function Start-Task($Name, $Arguments) {
     $task = $tasks[$Name]
     if (-not $task -or $task.job -or $conn.needPassword) { return $false }
     if ($Name -in 'update', 'override' -and ($pre.job -or $tasks.update.job -or $tasks.override.job)) { return $false }
+    if ($Name -eq 'resumenode' -and ($pre.job -or $tasks.update.job -or $tasks.override.job)) { return $false }
     if ($Name -eq 'override') {
         # the server decides what qualifies, from its own re-check results (not from the browser)
         $list = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'rules.json') -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -391,16 +479,19 @@ function Complete-Tasks {
                 Add-Record ([pscustomobject]@{ type = 'recheck'; atUtc = $entry.atUtc; id = $entry.id; what = $entry.what; ok = $entry.ok; detail = (@($rows | Where-Object { -not $_.ok } | ForEach-Object { "$($_.node): $($_.detail)" }) -join ' | ') })
             }
             if ($name -eq 'override') { Add-Record ([pscustomobject]@{ type = 'override'; atUtc = [datetime]::UtcNow.ToString('o'); id = "$($task.args.action)"; what = "$($task.args.version)"; ok = $true; detail = "$($task.result.count) 件 / 前: $($task.result.before) / 後: $($task.result.after)" }) }
+            if ($name -eq 'resumenode') { Add-Record ([pscustomobject]@{ type = 'recover'; atUtc = [datetime]::UtcNow.ToString('o'); id = 'resumenode'; what = "$($task.args.node)"; ok = $true; detail = "$($task.result.detail)" }) }
             if ($name -eq 'update') { Add-Record ([pscustomobject]@{ type = 'update'; atUtc = [datetime]::UtcNow.ToString('o'); id = "$($task.args.action)"; what = "$($task.args.version)"; ok = $true; detail = "$($task.result.run)" }) }
         } catch {
             $task.error = $_.Exception.GetBaseException().Message
             Write-Log "Task $name failed: $($task.error)"
             if ($name -eq 'override') { Add-Record ([pscustomobject]@{ type = 'override'; atUtc = [datetime]::UtcNow.ToString('o'); id = "$($task.args.action)"; what = "$($task.args.version)"; ok = $false; detail = $task.error }) }
+            if ($name -eq 'resumenode') { Add-Record ([pscustomobject]@{ type = 'recover'; atUtc = [datetime]::UtcNow.ToString('o'); id = 'resumenode'; what = "$($task.args.node)"; ok = $false; detail = $task.error }) }
             if ($name -eq 'update') { Add-Record ([pscustomobject]@{ type = 'update'; atUtc = [datetime]::UtcNow.ToString('o'); id = "$($task.args.action)"; what = "$($task.args.version)"; ok = $false; detail = $task.error }) }
         } finally {
             $task.completed = [datetime]::UtcNow
             $task.job.Dispose(); $task.job = $null
             if ($name -eq 'update' -and -not $task.error) { [void](Start-Task 'run' $null); [void](Start-Task 'live' $null) }
+            if ($name -eq 'resumenode') { [void](Start-Task 'recover' $null); [void](Start-Task 'live' $null) }
             if ($name -eq 'override' -or ($name -eq 'update' -and -not $task.error)) { Start-Collection }
         }
     }
