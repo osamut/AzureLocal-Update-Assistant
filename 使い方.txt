@@ -1,0 +1,72 @@
+﻿Azure Local Update Assistant - プレビュー
+
+1. 起動
+ドメイン参加の管理マシンにドメイン管理者でサインインし、フォルダー一式をコピーして
+次を実行します。
+
+    C:\Temp\AzureLocal-Update-Assistant\Start-Assistant.cmd
+
+初回は「接続設定」でクラスター名を入力します。起動時に指定することもできます。
+
+    .\Start-AzureLocalUpdateAssistant.ps1 -Nodes NODE1,NODE2
+
+別のユーザーで接続する場合は -AskCredential を付けます。
+ブラウザーで http://127.0.0.1:44592/ が開きます。黒いウィンドウは閉じないでください。
+止まった場合は server.log、収集エラーは last-errors.txt を確認します。
+
+2. 画面
+アーキテクチャー : 正常性チェックの流れと、今の値
+① 事前チェック : 更新してよいかの判定、項目ごとの結果と対処、失敗項目の再確認、
+                 確認済みの記録、公式チェックの実行と進み具合、情報の読み直し
+② 更新作業     : 更新の一覧、準備とインストール、進み具合、
+                 ノードごとの VM と役割、ストレージの状態
+補足情報       : 不具合が多い箇所、手順のエラー、所要時間、操作の記録、
+                 エクスポート（Microsoft への報告ファイル）
+
+3. 接続設定
+画面の「接続設定」で、接続するクラスター（クラスター名）と管理者ユーザーを変更できます。
+パスワードは保存しないため、別のユーザーを指定した場合は、起動のたびに入力します。
+保存した設定は、起動時の -Nodes より優先します。戻すには connection.json を削除します。
+
+4. Extension の状態
+「③ Extension の状態」は、各ノードの Azure Arc Extension の版と状態を表示し、エラーの修復を行います。
+版は②の更新作業（ソリューション更新）で上げます。Extension の個別の更新はサポートされていないため、
+このツールからはアップグレードしません。
+「接続設定」の「Azure 接続設定」で接続先を取得し、Azure にサインインしてから使います。
+必須の Extension は通常、再適用します。アンインストールして再インストールする操作は
+非サポートのため、テスト環境専用です（LcmController はできません）。
+https://learn.microsoft.com/azure/azure-local/update/about-updates-23h2
+エラーの画面は、ログと実機から確認できた事実だけを表示します。原因の特定と対処はサポートに相談してください。
+エラー本文の説明は error-guide.json にまとめています。新しい説明は、errors に追加します。
+  match = エラー本文に含まれる文字（正規表現）、text = 本文に書かれている内容の説明
+  extensionServices には、Extension ごとに確認するサービス名を追加できます。
+  説明は画面の再読み込み（F5）で、サービス名は次の状態確認で反映されます。
+エラーの「社内の AI に聞く文章を作る」は、質問文を作るだけで、送信はしません。
+名前や IP アドレスは置き換えますが、送る前に内容を確認してください。
+Azure への接続は、パブリック クラウドだけに対応しています。
+クラスター単位（Azure Portal の表示）とノードごとの情報を両方取得し、違いがあれば表示します。
+
+5. 注意
+・更新が失敗して止まった場合は、「② 更新作業」の「中断したところから再実行」を使います。
+  自動では再実行しません。原因に対処してから押してください。
+・「（テスト用）非サポートな対応」は、テスト環境専用です。再確認で OK だった項目の失敗だけを
+  成功に書き換えます。元のファイルは HealthCheckBackup-ToolTest に保存し、画面の
+  「元に戻す」で戻せます。不具合そのものは直りません。
+・「再確認」と「確認済みにする」はこのツール内の記録だけです。Azure Local の判定は
+  変わりません。判定を変えるのは公式チェックだけです。
+・一部の項目は個別の再確認に未対応です。公式チェックで確認してください。
+・再確認はツール独自の簡易な確認で、公式の検証と同じ内容ではありません。
+・「準備」「インストール」は公式コマンド Start-SolutionUpdate を実際に実行します。
+  サードパーティ ツールからの更新は Microsoft のサポート対象外です。
+・実行中の二重操作は防ぎますが、複数の端末や利用者の間の排他制御ではありません。
+・報告ファイルは自動送信しません。伏せ字は完全ではないため、共有前に中身を確認します。
+・admin-records.json、history.json、ログには構成情報が含まれます。
+
+6. 単発収集
+    .\Collect-AzureLocalSnapshot.ps1 -OutputPath C:\Temp\AzureLocal-Snapshot.json
+出力先のフォルダーは事前に作成します。
+
+公式情報:
+https://learn.microsoft.com/en-us/azure/azure-local/update/update-via-powershell-23h2
+https://learn.microsoft.com/en-us/azure/azure-local/manage/troubleshoot-health-check-failures
+https://github.com/Azure/AzureLocal-Supportability/blob/main/TSG/Update/README.md

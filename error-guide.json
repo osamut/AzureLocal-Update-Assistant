@@ -1,0 +1,29 @@
+{
+  "baseServices": ["himds", "GCArcService", "ExtensionService"],
+  "extensionServices": {
+    "DeviceManagementExtension": ["DeviceManagementService"]
+  },
+  "errors": [
+    {
+      "match": "Enable command timed out",
+      "text": "Extension を有効にする処理が、時間切れになりました。"
+    },
+    {
+      "match": "HandlerManifest\\.json",
+      "text": "Extension の必要なファイル（HandlerManifest.json）についてのエラーが記録されています。"
+    },
+    {
+      "match": "not enough space|disk (is )?full",
+      "text": "ディスクの空き容量が不足している、という記録があります。"
+    },
+    {
+      "match": "unable to connect|could not (be )?resolved|connection (timed out|was closed)|download.{0,40}fail",
+      "text": "通信またはダウンロードの失敗が記録されています。"
+    },
+    {
+      "match": "Log name .{0,80}does not exist",
+      "text": "Windows のイベントログへの書き込みに失敗した記録もあります（指定のログ名がない）。",
+      "note": true
+    }
+  ]
+}

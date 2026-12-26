@@ -1,0 +1,740 @@
+[
+  {
+    "area": "ストレージ・ノード・クラスター",
+    "section": "ストレージ",
+    "match": "^Storage Services Physical Disks Check$",
+    "what": "物理ディスクが壊れていないか",
+    "ok": "全ディスクが Healthy / OK",
+    "todo": "Get-PhysicalDisk で対象を特定し、接続を直すか交換する",
+    "probe": "physicaldisk"
+  },
+  {
+    "area": "ストレージ・ノード・クラスター",
+    "section": "ストレージ",
+    "match": "^Storage Pools Check$",
+    "what": "記憶域プール（ディスクをまとめたもの）",
+    "ok": "Healthy で、読み取り専用でない",
+    "todo": "Get-StoragePool で確認。ディスクとノードの欠けを直し、読み取り専用を解除する",
+    "probe": "pool"
+  },
+  {
+    "area": "ストレージ・ノード・クラスター",
+    "section": "ストレージ",
+    "match": "^Storage Virtual Disks Check$",
+    "what": "仮想ディスクが使えるか",
+    "ok": "全部が Healthy / OK",
+    "todo": "Get-VirtualDisk で確認。Detached はクラスター マネージャーで「オンライン」にする",
+    "probe": "vdisk"
+  },
+  {
+    "area": "ストレージ・ノード・クラスター",
+    "section": "ストレージ",
+    "match": "^Storage Volumes Check$",
+    "what": "ボリュームが使えるか",
+    "ok": "全部が Healthy / OK",
+    "todo": "Get-Volume で対象を確認し、元の仮想ディスクの異常を直す",
+    "probe": "volume"
+  },
+  {
+    "area": "ストレージ・ノード・クラスター",
+    "section": "ストレージ",
+    "match": "^Storage Cluster Shared Volume Check$",
+    "what": "共有ボリューム (CSV) が使えるか",
+    "ok": "Online で、メンテナンス モードでない",
+    "todo": "Get-ClusterSharedVolume で確認し、オンラインに戻す／メンテナンスを解除する",
+    "probe": "csv"
+  },
+  {
+    "area": "ストレージ・ノード・クラスター",
+    "section": "ストレージ",
+    "match": "^Storage Mapping Check$",
+    "what": "仮想ディスクと共有ボリュームの対応",
+    "ok": "対応する情報を取得できる",
+    "todo": "該当する仮想ディスクと CSV の構成を確認する",
+    "probe": "csv"
+  },
+  {
+    "area": "ストレージ・ノード・クラスター",
+    "section": "ストレージ",
+    "match": "^Storage Job Status Check$",
+    "what": "データの修復・再生成の途中でないか",
+    "ok": "修復・再生成ジョブが残っていない（完了している）",
+    "todo": "Get-StorageJob が終わるまで待つ。進まない場合はディスクとノードを確認する",
+    "probe": "storagejob"
+  },
+  {
+    "area": "ストレージ・ノード・クラスター",
+    "section": "ストレージ",
+    "match": "^Storage Subsystems Check$",
+    "what": "ストレージ全体の警告",
+    "ok": "Healthy",
+    "todo": "Get-StorageSubSystem Cluster* | Get-HealthFault で内容を見る",
+    "probe": "subsystem"
+  },
+  {
+    "area": "ストレージ・ノード・クラスター",
+    "section": "ノードと管理サービス",
+    "match": "^Cluster Node Status Check For Node/",
+    "what": "更新のためにノードを一時停止できるか",
+    "ok": "停止・一時停止中でなく、今すぐ一時停止しても安全",
+    "todo": "ストレージの異常や修復ジョブを先に解消し、停止中のノードを戻す",
+    "probe": "node"
+  },
+  {
+    "area": "ストレージ・ノード・クラスター",
+    "section": "ノードと管理サービス",
+    "match": "^Environment Pending Reboot Check",
+    "what": "Windows の更新処理が途中でないか",
+    "ok": "各ノードで処理中の印がない (ServicingInProgress が 1 でない)",
+    "todo": "該当ノードを 1 台ずつドレインして再起動する",
+    "probe": "reboot"
+  },
+  {
+    "area": "ストレージ・ノード・クラスター",
+    "section": "ノードと管理サービス",
+    "match": "^The (ECEAgentService|HCIOrchestrator) is in healthy",
+    "what": "更新を動かすサービス用アカウント",
+    "ok": "ロックも無効化もされていない",
+    "todo": "Active Directory で該当アカウントのロック・無効化を解除する",
+    "probe": ""
+  },
+  {
+    "area": "ストレージ・ノード・クラスター",
+    "section": "ノードと管理サービス",
+    "match": "^Cluster Ignore Persistent State Check$",
+    "what": "再起動後に役割が自動で戻る設定か",
+    "ok": "IgnorePersistentStateOnStartup が 0（既定値）",
+    "todo": "クラスターの同プロパティを 0 に戻す",
+    "probe": "persist"
+  },
+  {
+    "area": "ストレージ・ノード・クラスター",
+    "section": "ノードと管理サービス",
+    "match": "^Check for any active admin operations",
+    "what": "ノードの追加・修復が残っていないか",
+    "ok": "追加・修復の操作が実行中・待機・失敗・取消のままでない",
+    "todo": "操作を完了させる。失敗のまま残っている場合は解決してから更新する",
+    "probe": ""
+  },
+  {
+    "area": "ストレージ・ノード・クラスター",
+    "section": "クラスター全体",
+    "match": "^Azure Stack HCI Cluster Active Faults$",
+    "what": "クラスターが今出している障害通知",
+    "ok": "障害がない（「更新がある」等の通知は対象外）",
+    "todo": "Get-HealthFault で内容と対処を確認する。重い障害は更新を止める",
+    "probe": "faults"
+  },
+  {
+    "area": "ストレージ・ノード・クラスター",
+    "section": "クラスター全体",
+    "match": "^Cluster Memory Resource Summary$",
+    "what": "1 台止めても残りのメモリで受けられるか",
+    "ok": "2 台以下は常に合格。3〜15 台は、他ノードの空きの合計が 1 台の搭載量以上（16 台以上は上位 3 台分）",
+    "todo": "VM を停止・縮小して空きを作る。2 台構成は判定されないので自分で確認する",
+    "probe": "memory"
+  },
+  {
+    "area": "ストレージ・ノード・クラスター",
+    "section": "クラスター全体",
+    "match": "^Infrastructure Subnet Free IPs Check$",
+    "what": "更新で使う IP アドレスの空き",
+    "ok": "インフラ用の範囲に必要数以上の空きがある（結果に必要数と空き数が出る）",
+    "todo": "使っていない予約を解放するなど、範囲に空きを作る",
+    "probe": ""
+  },
+  {
+    "area": "ストレージ・ノード・クラスター",
+    "section": "クラスター全体",
+    "match": "^MOC Update Precheck Test$",
+    "what": "VM 管理基盤 (MOC) が更新できる状態か",
+    "ok": "MOC の事前確認がすべて成功",
+    "todo": "失敗した内訳の修復手順に従う",
+    "probe": ""
+  },
+  {
+    "area": "ストレージ・ノード・クラスター",
+    "section": "クラスター全体",
+    "match": "^Check if AKS Hybrid is installed",
+    "what": "旧版の AKS が残っていないか",
+    "ok": "特定の旧版からの更新時だけ意味がある",
+    "todo": "結果の指示に従い、対象なら先に削除・移行する",
+    "probe": ""
+  },
+  {
+    "area": "ストレージ・ノード・クラスター",
+    "section": "クラスター全体",
+    "match": "^Non-migratable VM test$",
+    "what": "他ノードへ移せない VM がないか",
+    "ok": "ローカル ディスクや専有デバイス (GPU 等) を使う VM がない",
+    "todo": "更新中はその VM を停止する計画にする",
+    "probe": ""
+  },
+  {
+    "area": "ストレージ・ノード・クラスター",
+    "section": "クラスター全体",
+    "match": "^One-node solution reboot requirement check$",
+    "what": "1 台構成で再起動が必要か",
+    "ok": "複数台なら対象外",
+    "todo": "1 台構成では停止時間を確保する",
+    "probe": ""
+  },
+  {
+    "area": "クラスター対応更新 (CAU)",
+    "section": "クラスター対応更新 (CAU)",
+    "match": "^The failover cluster must be available$",
+    "what": "クラスターに接続できるか",
+    "ok": "クラスターが動いていて接続できる",
+    "todo": "クラスター サービスとクォーラムを確認する",
+    "probe": "node"
+  },
+  {
+    "area": "クラスター対応更新 (CAU)",
+    "section": "クラスター対応更新 (CAU)",
+    "match": "^The Cluster service should be running",
+    "what": "クラスター サービスが動いているか",
+    "ok": "全ノードで実行中",
+    "todo": "停止しているノードのサービスを開始する",
+    "probe": "node"
+  },
+  {
+    "area": "クラスター対応更新 (CAU)",
+    "section": "クラスター対応更新 (CAU)",
+    "match": "^The failover cluster must be running Windows Server",
+    "what": "OS の世代",
+    "ok": "Windows Server 2012 以降",
+    "todo": "Azure Local では通常満たされる",
+    "probe": ""
+  },
+  {
+    "area": "クラスター対応更新 (CAU)",
+    "section": "クラスター対応更新 (CAU)",
+    "match": "^The required versions of \\.NET",
+    "what": "更新に必要な .NET と PowerShell",
+    "ok": "全ノードに必要な版がある",
+    "todo": "不足しているノードの構成を直す",
+    "probe": ""
+  },
+  {
+    "area": "クラスター対応更新 (CAU)",
+    "section": "クラスター対応更新 (CAU)",
+    "match": "^The failover cluster nodes must be enabled for remote management via WMIv2",
+    "what": "ノードを遠隔管理できるか (WMI)",
+    "ok": "全ノードで WinRM / WMI が有効",
+    "todo": "WinRM サービスとファイアウォール規則を有効にする",
+    "probe": ""
+  },
+  {
+    "area": "クラスター対応更新 (CAU)",
+    "section": "クラスター対応更新 (CAU)",
+    "match": "^Windows PowerShell remoting should be enabled",
+    "what": "ノードを遠隔操作できるか (PowerShell)",
+    "ok": "全ノードでリモート処理が有効",
+    "todo": "Enable-PSRemoting を実行する",
+    "probe": ""
+  },
+  {
+    "area": "クラスター対応更新 (CAU)",
+    "section": "クラスター対応更新 (CAU)",
+    "match": "^A firewall rule that allows remote shutdown",
+    "what": "更新中に遠隔で再起動できるか",
+    "ok": "「リモート シャットダウン」の許可規則が有効",
+    "todo": "各ノードでその規則グループを有効にする",
+    "probe": ""
+  },
+  {
+    "area": "クラスター対応更新 (CAU)",
+    "section": "クラスター対応更新 (CAU)",
+    "match": "^The CAU clustered role should be installed",
+    "what": "自動更新用の役割があるか",
+    "ok": "役割が追加されている",
+    "todo": "自動で実行する運用でなければ対応不要",
+    "probe": ""
+  },
+  {
+    "area": "クラスター対応更新 (CAU)",
+    "section": "クラスター対応更新 (CAU)",
+    "match": "^The CAU clustered role should be enabled",
+    "what": "自動更新の役割が有効か",
+    "ok": "役割が有効",
+    "todo": "Azure Local の更新は自分で制御するため、通常は対応不要",
+    "probe": ""
+  },
+  {
+    "area": "クラスター対応更新 (CAU)",
+    "section": "クラスター対応更新 (CAU)",
+    "match": "^At least two failover cluster nodes must be owners",
+    "what": "役割を引き継げるノードがあるか",
+    "ok": "2 台以上が所有者になれる",
+    "todo": "役割の実行可能な所有者を確認する",
+    "probe": ""
+  },
+  {
+    "area": "クラスター対応更新 (CAU)",
+    "section": "クラスター対応更新 (CAU)",
+    "match": "^The configured CAU plug-in must be registered",
+    "what": "更新の部品 (プラグイン) があるか",
+    "ok": "使う部品が全ノードに登録されている",
+    "todo": "不足しているノードに登録する",
+    "probe": ""
+  },
+  {
+    "area": "クラスター対応更新 (CAU)",
+    "section": "クラスター対応更新 (CAU)",
+    "match": "^All failover cluster nodes should have the same set of registered CAU plug-ins$",
+    "what": "部品の構成が揃っているか",
+    "ok": "全ノードで同じ",
+    "todo": "差があるノードを揃える",
+    "probe": ""
+  },
+  {
+    "area": "クラスター対応更新 (CAU)",
+    "section": "クラスター対応更新 (CAU)",
+    "match": "^The configured Updating Run options must be valid$",
+    "what": "更新実行の設定値",
+    "ok": "設定値が正しい",
+    "todo": "指摘された設定値を直す",
+    "probe": ""
+  },
+  {
+    "area": "クラスター対応更新 (CAU)",
+    "section": "クラスター対応更新 (CAU)",
+    "match": "^The WarnAfter setting should be less than",
+    "what": "時間切れの設定の順序",
+    "ok": "警告時間が打ち切り時間より短い",
+    "todo": "2 つの値を見直す",
+    "probe": ""
+  },
+  {
+    "area": "クラスター対応更新 (CAU)",
+    "section": "クラスター対応更新 (CAU)",
+    "match": "^All failover cluster nodes must be able to access Windows PowerShell scripts$",
+    "what": "前後処理スクリプトを読めるか",
+    "ok": "使う場合、全ノードから読める",
+    "todo": "配置場所とアクセス権を直す",
+    "probe": ""
+  },
+  {
+    "area": "クラスター対応更新 (CAU)",
+    "section": "クラスター対応更新 (CAU)",
+    "match": "^All failover cluster nodes should use identical Windows PowerShell scripts$",
+    "what": "前後処理スクリプトが同じか",
+    "ok": "使う場合、全ノードで同じ内容",
+    "todo": "内容を揃える",
+    "probe": ""
+  },
+  {
+    "area": "クラスター対応更新 (CAU)",
+    "section": "クラスター対応更新 (CAU)",
+    "match": "^Automatic Updates must not be configured",
+    "what": "Windows が勝手に更新を入れない設定か",
+    "ok": "自動インストールが無効",
+    "todo": "GPO や設定で自動インストールを止める",
+    "probe": ""
+  },
+  {
+    "area": "クラスター対応更新 (CAU)",
+    "section": "クラスター対応更新 (CAU)",
+    "match": "^The failover cluster nodes should use the same update source$",
+    "what": "更新の取得元",
+    "ok": "全ノードで同じ取得元",
+    "todo": "WSUS などの設定を揃える",
+    "probe": ""
+  },
+  {
+    "area": "クラスター対応更新 (CAU)",
+    "section": "クラスター対応更新 (CAU)",
+    "match": "^The machine proxy on each failover cluster node",
+    "what": "更新取得に使う OS のプロキシ設定 (WinHTTP)",
+    "ok": "社内の更新用プロキシが設定されている。支店などプロキシ経由で更新を取る構成向けの推奨",
+    "todo": "プロキシを使わず直接接続する環境では対応不要。使う場合は netsh winhttp で設定する",
+    "probe": "proxy"
+  },
+  {
+    "area": "Azure への接続・名前解決・認証",
+    "section": "Azure への接続",
+    "match": "^(Active\\ Directory\\ Authority|Azure|Azure\\ Active\\ Directory|Azure\\ RBAC|Graph|Microsoft\\ Security\\ Token\\ Service)$",
+    "what": "サインイン・認証の接続先に届くか",
+    "ok": "全ノードから URL が応答する（400 や 404 の返事でも「届いた」で合格）",
+    "todo": "DNS・プロキシ・ファイアウォールで URL を許可する",
+    "probe": "url"
+  },
+  {
+    "area": "Azure への接続・名前解決・認証",
+    "section": "Azure への接続",
+    "match": "^(Arc\\ Registration|Arc\\ Server\\ Resource\\ Manager|Azure\\ API\\ Management|Azure\\ Arc|Azure\\ Arc\\ Urls|Azure\\ Portal|Azure\\ Stack\\ HCI|Azure\\ Stack\\ HCI\\ Deployment|Data\\ plane\\ service|Dataplane|Dataplane\\ Previous\\ URL|Extension\\ Management\\ and\\ guest\\ configuration|Notification\\ Service|Resource\\ Manager)$",
+    "what": "Azure の管理・登録の接続先に届くか",
+    "ok": "全ノードから URL が応答する（400 や 404 の返事でも「届いた」で合格）",
+    "todo": "DNS・プロキシ・ファイアウォールで URL を許可する",
+    "probe": "url"
+  },
+  {
+    "area": "Azure への接続・名前解決・認証",
+    "section": "Azure への接続",
+    "match": "^(Arc\\ Registration\\ -\\ PSGallery|Arc\\ VM\\ Container\\ Registry|Arc\\ VM\\ Storage|Azure\\ Local\\ ARB\\ Infrastructure\\ for\\ ARB\\ Extensions|Azure\\ Stack\\ HCI\\ Arc\\ Extensions|Azure\\ Stack\\ HCI\\ Arc\\ VM\\ Container\\ Registry|Container\\ Registries|Download|Download\\ agent|Installation\\ Download\\ Script|Microsoft\\ Container\\ Registry|Microsoft\\ official\\ web\\ site|Microsoft\\ Update|Windows\\ Installation\\ Package|Windows\\ Updates\\ for\\ Azure\\ Stack\\ HCI)$",
+    "what": "更新や部品のダウンロード元に届くか",
+    "ok": "全ノードから URL が応答する（400 や 404 の返事でも「届いた」で合格）",
+    "todo": "許可設定と回線を確認。一時的なら接続を確かめて再チェック",
+    "probe": "url"
+  },
+  {
+    "area": "Azure への接続・名前解決・認証",
+    "section": "Azure への接続",
+    "match": "^(1p\\ metrics\\ and\\ logging|Client\\ Telemetry|Metrics\\ and\\ health\\ monitoring|Observability\\ Services|Observability\\ Services\\ -\\ [A-Za-z0-9\\ ]+|Telemetry)$",
+    "what": "監視・診断データの送信先に届くか",
+    "ok": "全ノードから URL が応答する（400 や 404 の返事でも「届いた」で合格）",
+    "todo": "プロキシで遮断していないか確認する",
+    "probe": "url"
+  },
+  {
+    "area": "Azure への接続・名前解決・認証",
+    "section": "Azure への接続",
+    "match": "^(Azure\\ Stack\\ HCI\\ CRLs)$",
+    "what": "証明書の失効確認先に届くか",
+    "ok": "全ノードから URL が応答する（400 や 404 の返事でも「届いた」で合格）",
+    "todo": "HTTP (80 番) の通信を許可する",
+    "probe": "url"
+  },
+  {
+    "area": "Azure への接続・名前解決・認証",
+    "section": "Azure への接続",
+    "match": "^(Remote\\ Support)$",
+    "what": "リモート サポートの接続先に届くか",
+    "ok": "全ノードから URL が応答する（400 や 404 の返事でも「届いた」で合格）",
+    "todo": "サポートを使う場合は許可する",
+    "probe": "url"
+  },
+  {
+    "area": "Azure への接続・名前解決・認証",
+    "section": "Azure への接続",
+    "match": "^(WinHttp|WinInet|Environment) Proxy Settings$",
+    "what": "各ノードのプロキシ設定の収集",
+    "ok": "情報の収集（判定ではない）",
+    "todo": "接続の失敗を調べるときの参考にする",
+    "probe": "proxy"
+  },
+  {
+    "area": "Azure への接続・名前解決・認証",
+    "section": "Azure への接続",
+    "match": "^Https? Proxy Settings Consistency$",
+    "what": "プロキシ設定がノード間で揃っているか",
+    "ok": "全ノードで同じ",
+    "todo": "設定が違うノードを直す",
+    "probe": "proxy"
+  },
+  {
+    "area": "Azure への接続・名前解決・認証",
+    "section": "Azure への接続",
+    "match": "^System Check - SSL Inspection Detection$",
+    "what": "通信を途中で復号する機器がないか",
+    "ok": "証明書の発行元が Microsoft か DigiCert",
+    "todo": "対象の通信を SSL 検査の除外にする",
+    "probe": ""
+  },
+  {
+    "area": "Azure への接続・名前解決・認証",
+    "section": "名前解決・認証",
+    "match": "^Active Directory Domain Name Resolution$",
+    "what": "AD ドメイン名を引けるか",
+    "ok": "全ノードで名前解決できる",
+    "todo": "ノードの DNS サーバー設定と DNS を確認する",
+    "probe": "dns"
+  },
+  {
+    "area": "Azure への接続・名前解決・認証",
+    "section": "名前解決・認証",
+    "match": "^External DNS Resolution$",
+    "what": "インターネットの名前を引けるか",
+    "ok": "全ノードの全 DNS サーバーで解決できる",
+    "todo": "DNS の転送設定と到達性を確認する",
+    "probe": "dns"
+  },
+  {
+    "area": "Azure への接続・名前解決・認証",
+    "section": "名前解決・認証",
+    "match": "^Test lcm user credentials$",
+    "what": "更新用アカウント (LCM) のパスワード",
+    "ok": "AD と一致している",
+    "todo": "パスワードを変えた場合は、手順に従って Azure Local 側も更新する",
+    "probe": ""
+  },
+  {
+    "area": "Azure への接続・名前解決・認証",
+    "section": "名前解決・認証",
+    "match": "^Group Policy CredSSP Test$",
+    "what": "GPO がノード間の認証委任を妨げていないか",
+    "ok": "必要な委任が許可されている",
+    "todo": "該当 GPO を見直すか、対象の OU から外す",
+    "probe": ""
+  },
+  {
+    "area": "ネットワーク・ハードウェア・セキュリティ",
+    "section": "ネットワーク",
+    "match": "^Test Network intent on existing cluster nodes$",
+    "what": "Network ATC の設定が反映されているか",
+    "ok": "状態が Success / Completed",
+    "todo": "Get-NetIntentStatus で失敗を確認し、原因を直して再適用する",
+    "probe": "intent"
+  },
+  {
+    "area": "ネットワーク・ハードウェア・セキュリティ",
+    "section": "ネットワーク",
+    "match": "^Test one management intent exists on cluster$",
+    "what": "管理用の設定 (インテント) の数",
+    "ok": "管理用インテントがちょうど 1 つ",
+    "todo": "重複や欠落を直す",
+    "probe": ""
+  },
+  {
+    "area": "ネットワーク・ハードウェア・セキュリティ",
+    "section": "ネットワーク",
+    "match": "^Test (host intent configuration|host network configuration) readiness$",
+    "what": "設定を適用できるノードか",
+    "ok": "アダプターと設定が適用条件を満たす",
+    "todo": "結果の詳細で不足を確認して直す",
+    "probe": ""
+  },
+  {
+    "area": "ネットワーク・ハードウェア・セキュリティ",
+    "section": "ネットワーク",
+    "match": "^Test intent virtual adapter readiness$",
+    "what": "管理用の仮想アダプター",
+    "ok": "存在して Up",
+    "todo": "仮想アダプターと vSwitch を確認する",
+    "probe": ""
+  },
+  {
+    "area": "ネットワーク・ハードウェア・セキュリティ",
+    "section": "ネットワーク",
+    "match": "^Test machine management IP is configured on correct adapter$",
+    "what": "管理 IP の付け先",
+    "ok": "管理用アダプターに付いている",
+    "todo": "IP を正しいアダプターに付け直す",
+    "probe": ""
+  },
+  {
+    "area": "ネットワーク・ハードウェア・セキュリティ",
+    "section": "ネットワーク",
+    "match": "^Test machine management IP is not in the same subnet",
+    "what": "管理とストレージのネットワーク分離",
+    "ok": "管理 IP がストレージと別のサブネット",
+    "todo": "アドレス設計を直す",
+    "probe": ""
+  },
+  {
+    "area": "ネットワーク・ハードウェア・セキュリティ",
+    "section": "ネットワーク",
+    "match": "^Validate that at least one Management Adapter has a valid IP",
+    "what": "管理アダプターの基本設定",
+    "ok": "IP・DNS・ゲートウェイが揃っている",
+    "todo": "不足している値を設定する",
+    "probe": ""
+  },
+  {
+    "area": "ネットワーク・ハードウェア・セキュリティ",
+    "section": "ネットワーク",
+    "match": "^Validate that management IP of host machine",
+    "what": "各ノードの管理 IP へつながるか",
+    "ok": "登録された IP と一致し接続できる",
+    "todo": "IP の変更がないか確認する",
+    "probe": ""
+  },
+  {
+    "area": "ネットワーク・ハードウェア・セキュリティ",
+    "section": "ネットワーク",
+    "match": "^Test storage adapter IP configuration on node$",
+    "what": "ストレージ用アダプターの IP",
+    "ok": "想定どおりに設定されている",
+    "todo": "ストレージ NIC の IP を確認する",
+    "probe": ""
+  },
+  {
+    "area": "ネットワーク・ハードウェア・セキュリティ",
+    "section": "ネットワーク",
+    "match": "^Test management network configuration drift$",
+    "what": "管理ネットワークの設定が変わっていないか",
+    "ok": "登録時の設定と一致",
+    "todo": "変更した設定を元に戻すか、手順に従って反映する",
+    "probe": ""
+  },
+  {
+    "area": "ネットワーク・ハードウェア・セキュリティ",
+    "section": "ネットワーク",
+    "match": "^Test management pNIC VLANID cross-node consistency$",
+    "what": "VLAN ID の一致",
+    "ok": "全ノードで同じ",
+    "todo": "NIC の VLAN 設定を揃える",
+    "probe": ""
+  },
+  {
+    "area": "ネットワーク・ハードウェア・セキュリティ",
+    "section": "ネットワーク",
+    "match": "^Test NetAdapter (cross-node link speed|symmetry)",
+    "what": "NIC の速度と構成の一致",
+    "ok": "同じ用途の NIC は速度・型が同じで帯域を満たす",
+    "todo": "ケーブル、スイッチ ポート、NIC を確認する",
+    "probe": ""
+  },
+  {
+    "area": "ネットワーク・ハードウェア・セキュリティ",
+    "section": "ネットワーク",
+    "match": "^Validate that Network Intent Adapters use consistent driver",
+    "what": "NIC ドライバーの版",
+    "ok": "全ノードで同じ",
+    "todo": "ベンダーの同じ版に揃える",
+    "probe": ""
+  },
+  {
+    "area": "ネットワーク・ハードウェア・セキュリティ",
+    "section": "ネットワーク",
+    "match": "^Validate that the Network Adapters are not using inbox",
+    "what": "NIC がベンダー製ドライバーか",
+    "ok": "Windows 標準ドライバーでない（仮想環境は例外）",
+    "todo": "ハードウェア ベンダーのドライバーを入れる",
+    "probe": ""
+  },
+  {
+    "area": "ネットワーク・ハードウェア・セキュリティ",
+    "section": "ハードウェア・セキュリティ・その他",
+    "match": "^System Drive Free Space$",
+    "what": "OS ドライブの空き",
+    "ok": "各ノードで 30 GB 以上",
+    "todo": "不要なファイルを削除して空ける",
+    "probe": "drive"
+  },
+  {
+    "area": "ネットワーク・ハードウェア・セキュリティ",
+    "section": "ハードウェア・セキュリティ・その他",
+    "match": "^Secure Boot Status$",
+    "what": "セキュア ブート用の証明書更新",
+    "ok": "更新が適用されている",
+    "todo": "結果の詳細とベンダーの案内を確認する",
+    "probe": ""
+  },
+  {
+    "area": "ネットワーク・ハードウェア・セキュリティ",
+    "section": "ハードウェア・セキュリティ・その他",
+    "match": "^Attack Surface Reduction (Rule Configuration|Group Policy Conflict)$",
+    "what": "Defender の規則が更新を妨げないか",
+    "ok": "PsExec / WMI の規則が「ブロック」でなく、GPO と競合しない",
+    "todo": "規則を「監査」にするか、競合する GPO を外す",
+    "probe": ""
+  },
+  {
+    "area": "ネットワーク・ハードウェア・セキュリティ",
+    "section": "ハードウェア・セキュリティ・その他",
+    "match": "^Cluster SPN \\(wsman\\)$",
+    "what": "クラスター名の認証用登録 (SPN)",
+    "ok": "余分な wsman の登録がない",
+    "todo": "指摘された SPN を削除する",
+    "probe": ""
+  },
+  {
+    "area": "ネットワーク・ハードウェア・セキュリティ",
+    "section": "ハードウェア・セキュリティ・その他",
+    "match": "^(DCBX Configuration Detection|Export Merged LLDP to JSON|Missing LLDP TLVs|No LLDP Connections|Prerequisite File Missing for Switch|Validate Host LLDP)",
+    "what": "物理スイッチの情報 (LLDP / DCBX)",
+    "ok": "接続先の情報を取得でき、設定が揃っている",
+    "todo": "スイッチで LLDP を有効にする。結果の JSON で接続先を確認する",
+    "probe": ""
+  },
+  {
+    "area": "ネットワーク・ハードウェア・セキュリティ",
+    "section": "ハードウェア・セキュリティ・その他",
+    "match": "^Validate SDN Network Controller feature deployment$",
+    "what": "クラスター型の SDN を導入しているか",
+    "ok": "導入の有無を判定するだけ",
+    "todo": "導入していない場合は対応不要",
+    "probe": "sdn"
+  },
+  {
+    "area": "ネットワーク・ハードウェア・セキュリティ",
+    "section": "ハードウェア・セキュリティ・その他",
+    "match": "^Validate health of SDN Network Controller services",
+    "what": "SDN の管理サービスが動いているか",
+    "ok": "クラスター型 SDN の場合、全サービスが Online（VM 型は対象外）",
+    "todo": "サービスを確認。VM 型なのに失敗する場合は設定の不一致を疑う",
+    "probe": "sdn"
+  },
+  {
+    "area": "版・Azure との関係・追加部品",
+    "section": "版の確認",
+    "match": "^Test Azure Local Services Version$",
+    "what": "Azure Local サービスの版",
+    "ok": "サポートされる版",
+    "todo": "案内された版へ順に更新する",
+    "probe": ""
+  },
+  {
+    "area": "版・Azure との関係・追加部品",
+    "section": "版の確認",
+    "match": "^Test (PowerShell Module Version|Azure-Cli Module Version)$",
+    "what": "モジュールと Azure CLI の版（検証済みの組み合わせ）",
+    "ok": "検証済みの版と一致",
+    "todo": "個別に更新・追加した版を検証済みの版へ戻す",
+    "probe": ""
+  },
+  {
+    "area": "版・Azure との関係・追加部品",
+    "section": "版の確認",
+    "match": "^Test (Azure Connected Machine Agent|Azure-Cli Extension|PowerShell Module \\S+) .*Version$|^Test Azure Connected Machine Agent Version$",
+    "what": "構成のずれ：Arc エージェント、CLI 拡張、各モジュール",
+    "ok": "検証済みの版からずれていない",
+    "todo": "ずれた部品を特定する。個別の更新はしない",
+    "probe": ""
+  },
+  {
+    "area": "版・Azure との関係・追加部品",
+    "section": "Azure との関係・VM 管理基盤",
+    "match": "^Test Azure Stack HCI Subscription State$",
+    "what": "Azure の契約状態",
+    "ok": "サブスクリプションが有効",
+    "todo": "Azure 側の状態と登録を確認する",
+    "probe": ""
+  },
+  {
+    "area": "版・Azure との関係・追加部品",
+    "section": "Azure との関係・VM 管理基盤",
+    "match": "^Test RP registrations are present",
+    "what": "Azure の機能の登録",
+    "ok": "必要なリソース プロバイダーが登録済み",
+    "todo": "不足しているプロバイダーを登録する",
+    "probe": ""
+  },
+  {
+    "area": "版・Azure との関係・追加部品",
+    "section": "Azure との関係・VM 管理基盤",
+    "match": "^ARB should not be Locked$",
+    "what": "Arc リソース ブリッジ (VM 管理基盤) のロック",
+    "ok": "削除ロックなどが付いていない",
+    "todo": "Azure 側のロックを一時的に外す",
+    "probe": ""
+  },
+  {
+    "area": "版・Azure との関係・追加部品",
+    "section": "Azure との関係・VM 管理基盤",
+    "match": "^ARBStack Cluster Bandwidth$",
+    "what": "ダウンロードの速さ",
+    "ok": "試験用イメージを 320 秒以内に取得できる",
+    "todo": "回線の帯域とプロキシを確認する",
+    "probe": ""
+  },
+  {
+    "area": "版・Azure との関係・追加部品",
+    "section": "Azure との関係・VM 管理基盤",
+    "match": "^ARBStack Azure CLI Known Incompatible Extensions",
+    "what": "相性の悪い Azure CLI 拡張",
+    "ok": "該当する拡張がない",
+    "todo": "指摘された拡張を削除する",
+    "probe": ""
+  },
+  {
+    "area": "版・Azure との関係・追加部品",
+    "section": "ハードウェア ベンダーの追加部品 (SBE)",
+    "match": "^SBE Test",
+    "what": "ベンダーの更新部品を取得・実行できるか",
+    "ok": "取得先に届き、版が対応（SBE がなければ対象外）",
+    "todo": "取得先の許可と、ベンダーの SBE の版を確認する",
+    "probe": ""
+  }
+]

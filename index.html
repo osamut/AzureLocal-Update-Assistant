@@ -1,0 +1,1417 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Azure Local · Update Assistant</title>
+<script>
+  (() => {
+    const param = new URLSearchParams(window.location.search).get("scoutTheme");
+    const theme =
+      param || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    document.documentElement.setAttribute("data-theme", theme);
+  })();
+</script>
+<style>
+:root {
+  color-scheme: light;
+  --cp-bg: #f7f4ef;
+  --cp-bg-elevated: #fcfbf8;
+  --cp-surface: #ffffff;
+  --cp-surface-soft: #f5f5f5;
+  --cp-border: #dedede;
+  --cp-border-strong: #919191;
+  --cp-text: #242424;
+  --cp-text-muted: #5c5c5c;
+  --cp-text-soft: #6f6f6f;
+  --cp-accent: #b11f4b;
+  --cp-accent-hover: #9a1a41;
+  --cp-accent-soft: rgba(177, 31, 75, 0.08);
+  --cp-accent-fg: #ffffff;
+  --cp-success: #16a34a;
+  --cp-danger: #dc2626;
+  --cp-warning: #f59e0b;
+  --cp-link: #0078d4;
+  --cp-shadow: 0 18px 48px rgba(0, 0, 0, 0.12);
+  --cp-overlay: rgba(255, 255, 255, 0.8);
+  --cp-panel: rgba(255, 255, 255, 0.86);
+  --cp-panel-strong: rgba(255, 255, 255, 0.96);
+  --cp-sheen: rgba(255, 255, 255, 0.55);
+  --cp-highlight: rgba(177, 31, 75, 0.12);
+}
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --cp-bg: #3d3b3a;
+  --cp-bg-elevated: #343231;
+  --cp-surface: #292929;
+  --cp-surface-soft: #2e2e2e;
+  --cp-border: #474747;
+  --cp-border-strong: #5f5f5f;
+  --cp-text: #dedede;
+  --cp-text-muted: #919191;
+  --cp-text-soft: #b0b0b0;
+  --cp-accent: #fd8ea1;
+  --cp-accent-hover: #fb7b91;
+  --cp-accent-soft: rgba(253, 142, 161, 0.14);
+  --cp-accent-fg: #1a1a1a;
+  --cp-success: #4ade80;
+  --cp-danger: #f87171;
+  --cp-warning: #fbbf24;
+  --cp-link: #4da6ff;
+  --cp-shadow: 0 18px 48px rgba(0, 0, 0, 0.32);
+  --cp-overlay: rgba(41, 41, 41, 0.88);
+  --cp-panel: rgba(41, 41, 41, 0.72);
+  --cp-panel-strong: rgba(41, 41, 41, 0.96);
+  --cp-sheen: rgba(255, 255, 255, 0.04);
+  --cp-highlight: rgba(253, 142, 161, 0.12);
+}
+*{box-sizing:border-box} body{margin:0;background:var(--cp-bg);color:var(--cp-text);font:16px/1.6 "Segoe UI",Aptos,Calibri,-apple-system,BlinkMacSystemFont,sans-serif}
+header{background:var(--cp-surface);border-bottom:1px solid var(--cp-border);position:sticky;top:0;z-index:5}
+.bar{padding:10px 24px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:12px;font-weight:700;font-size:23px;line-height:1.2;margin-right:8px}.brand .logo{display:flex;align-items:center;justify-content:center;width:46px;height:46px;border-radius:13px;background:linear-gradient(135deg,var(--cp-link),var(--cp-accent));color:#fff;box-shadow:0 3px 10px var(--cp-highlight)}.brand em{font-style:normal;color:var(--cp-accent)}.updated{position:absolute;top:6px;right:14px;font-size:12px;font-weight:600;color:var(--cp-text-muted);white-space:nowrap}.tabs{display:flex;gap:4px;flex-wrap:wrap}.spacer{flex:1}
+button{font:inherit;font-weight:600;border:1px solid var(--cp-border);background:var(--cp-surface);color:var(--cp-text);border-radius:10px;padding:6px 12px;cursor:pointer}
+button:disabled{opacity:.5;cursor:not-allowed}button.primary{background:var(--cp-accent);border-color:var(--cp-accent);color:var(--cp-accent-fg)}
+button.small{padding:4px 12px;font-size:14px}.tabs button[aria-selected="true"]{background:var(--cp-accent-soft);color:var(--cp-accent);border-color:var(--cp-accent)}
+main{padding:16px 24px 60px}
+.status{font-size:14px;color:var(--cp-text-muted);margin-bottom:12px}
+.panel{background:var(--cp-surface);border:1px solid var(--cp-border);border-radius:16px;padding:16px;margin-bottom:14px}
+h2{font-size:21px;margin:0 0 4px}h3{font-size:16px;margin:14px 0 6px}.muted{color:var(--cp-text-muted);font-size:15px;margin:2px 0 8px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:10px 0}
+.metric{border:1px solid var(--cp-border);border-radius:10px;padding:10px 12px}.metric b{display:block;font-size:30px;line-height:1.3}.metric span{display:block;font-size:16px;font-weight:700}.metric small{display:block;font-size:14px;color:var(--cp-text-muted)}
+.pill{display:inline-block;white-space:nowrap;border:1px solid var(--cp-border);border-radius:999px;padding:1px 9px;font-size:14px;font-weight:700;background:var(--cp-surface-soft)}
+.good{color:var(--cp-success)}.warn{color:var(--cp-link)}.bad{color:var(--cp-danger)}.info{color:var(--cp-text-muted)}
+table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;vertical-align:top;border-bottom:1px solid var(--cp-border);padding:6px 8px;overflow-wrap:anywhere}th{font-size:14px;color:var(--cp-text-muted)}
+tr.fail{background:var(--cp-accent-soft)}tr.group td{background:var(--cp-surface-soft);font-weight:700;color:var(--cp-accent)}
+details summary{cursor:pointer;font-size:14px;color:var(--cp-link)}ul{margin:4px 0;padding-left:18px}
+code{font:14px Consolas,"Courier New",Courier,monospace;overflow-wrap:anywhere}pre{font:13px Consolas,"Courier New",Courier,monospace;background:var(--cp-surface-soft);border:1px solid var(--cp-border);border-radius:10px;padding:10px;white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0}
+.banner{border-left:4px solid var(--cp-link);background:var(--cp-surface-soft);border-radius:8px;padding:10px 12px;margin:8px 0}
+.nodes{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.node{border:2px solid var(--cp-border);border-radius:14px;padding:12px}.node.working{border-color:var(--cp-link)}.node.down{border-color:var(--cp-danger)}
+.meter{height:8px;background:var(--cp-surface-soft);border-radius:99px;overflow:hidden;min-width:120px}.meter i{display:block;height:8px;background:var(--cp-accent)}
+.diagram{display:block;width:100%;height:auto;margin:auto}.diagram.fit{max-width:1240px;max-height:calc(100vh - 250px);min-height:420px}
+.icon{flex:none;vertical-align:middle}
+button{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1.5px solid var(--cp-border-strong);box-shadow:0 2px 0 var(--cp-border-strong)}
+button:not(:disabled):hover{border-color:var(--cp-accent);background:var(--cp-accent-soft)}button.primary:not(:disabled):hover{background:var(--cp-accent-hover)}
+button:not(:disabled):active{transform:translateY(2px);box-shadow:none}button:disabled{box-shadow:none;border-style:dashed}
+.tabs .arrow{align-self:center;font-size:22px;font-weight:700;color:var(--cp-link);line-height:1}.row.end{justify-content:flex-end}button.danger{color:var(--cp-danger);border-color:var(--cp-danger)}.stepbox{max-height:min(460px,60vh);overflow-y:auto;border:1.5px solid var(--cp-border);border-radius:12px;padding:8px 12px;overscroll-behavior:contain}.locked .panel:not(.notice){opacity:.6;filter:grayscale(.6)}.panel.notice{border:2.5px solid var(--cp-link)}.impact{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px}.impact>div{border:2px solid var(--cp-border);border-radius:14px;padding:12px 14px}.impact>div.on{border-color:var(--cp-link);background:var(--cp-accent-soft)}.impact .title{margin-bottom:6px}.impact p{margin:4px 0}.zone{border:1px dotted var(--cp-link);border-radius:10px;background:color-mix(in srgb,var(--cp-link) 10%,transparent);margin:8px 0;padding:6px 10px}.zone>b{display:block;color:var(--cp-link);margin-bottom:4px}.form{max-width:640px}.form h3{margin:14px 0 4px}.sep{width:2px;align-self:stretch;background:var(--cp-border-strong);margin:2px 14px;border-radius:2px}.count{display:inline-block;min-width:20px;padding:0 6px;border-radius:999px;background:var(--cp-danger);color:#fff;font-size:12px;font-weight:700;text-align:center}.ext-card{border:1.5px solid var(--cp-border);border-radius:14px;padding:14px 16px;margin-top:14px}.ext-card.bad-b{border:2px solid var(--cp-danger)}.ext-card .head .title{margin:0;font-size:19px}.ext-card .row{margin:0}.ext-card table{max-width:760px;margin:6px 0}.ext-card .lead{margin:6px 0}.scroll{max-height:340px;overflow-y:auto;overscroll-behavior:contain}.node .tiles{max-height:250px;overflow-y:auto}.tiles.vdisks{max-height:320px;overflow-y:auto}.overview{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin-bottom:12px}.overview button{justify-content:flex-start;text-align:left;font-weight:400;font-size:14px;line-height:1.4;box-shadow:none;padding:8px 10px}.overview button b{display:block}.overview button.warn-b{border:2px solid var(--cp-link)}.overview button.bad-b{border:2px solid var(--cp-danger)}.overview button[aria-pressed="true"]{background:var(--cp-accent-soft)}.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px;margin:6px 0}.chip{border:1px solid var(--cp-border);border-radius:10px;padding:6px 8px;font-size:14px;overflow-wrap:anywhere}.chip.bad-b{border-color:var(--cp-danger)}.chip.warn-b{border-color:var(--cp-link)}.meter.big{height:16px}.meter.big i{height:16px}.steps{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:6px}.steps div{display:flex;gap:8px;align-items:center;font-size:14px}.head{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.lead{font-size:19px;margin:4px 0 10px}.verdict{display:flex;gap:14px;align-items:center;flex-wrap:wrap;font-size:18px}.verdict .pill{font-size:22px;padding:6px 18px;border:2px solid currentColor}
+.choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;margin-top:10px}
+.choice{border:1.5px solid var(--cp-border);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}.choice.best{border:2.5px solid var(--cp-accent);background:var(--cp-accent-soft)}.choice h3{margin:0;font-size:17px}.choice p{margin:0}.choice .title{margin:0;flex-wrap:nowrap}.badge{display:inline-flex;align-items:center;justify-content:center;flex:none;width:48px;height:48px;border-radius:50%;background:var(--cp-accent-soft);color:var(--cp-accent);border:1.5px solid var(--cp-accent)}.actions{display:flex;gap:8px;margin-top:auto;padding-top:8px;align-self:stretch;align-items:stretch}.actions button{min-height:46px;font-size:14px;padding:6px 10px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:8px 0 14px}.stat{display:flex;gap:12px;align-items:center;border:1px solid var(--cp-border);border-radius:12px;padding:10px 14px}.stat b{display:block;font-size:22px;line-height:1.3}.stat span{font-size:14px}
+.cluster{border:2px dashed var(--cp-border-strong);border-radius:18px;padding:14px;background:var(--cp-surface-soft);margin-top:10px}.cluster .node,.cluster .storage{background:var(--cp-surface)}
+.title{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 8px;font-size:17px;font-weight:700}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.tile{display:flex;gap:8px;align-items:center;border:1.5px solid var(--cp-border);border-radius:10px;padding:6px 8px;overflow-wrap:anywhere;font-size:14px;line-height:1.35}.tile.warn-b{border-color:var(--cp-link)}.tile.bad-b{border-color:var(--cp-danger)}
+.tiles.vdisks{grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}.vdisks .tile{flex-direction:column;align-items:flex-start;gap:4px}.vdisks .name{display:flex;gap:8px;align-items:center;max-width:100%;white-space:nowrap;overflow:hidden}.vdisks .name span{overflow:hidden;text-overflow:ellipsis}.disks{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.storage{border:2px solid var(--cp-border);border-radius:14px;padding:12px;margin-top:12px}
+dialog{width:min(560px,calc(100% - 24px));border:1px solid var(--cp-border);border-radius:16px;background:var(--cp-surface);color:var(--cp-text);box-shadow:var(--cp-shadow);padding:20px}
+dialog::backdrop{background:var(--cp-overlay)}label{display:flex;gap:8px;align-items:flex-start;margin:8px 0;font-size:13px}
+input[type=password],input[type=text],textarea{font:inherit;width:100%;border:1px solid var(--cp-border);border-radius:10px;padding:7px 10px;background:var(--cp-surface);color:var(--cp-text)}
+</style>
+</head>
+<body>
+<header><div class="updated">更新日 2026/12/26</div><div class="bar">
+  <div class="brand"><span class="logo" aria-hidden="true"><svg viewBox="0 0 32 32" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14.500h14a4.500 4.500 0 0 0 .6-8.950 7 7 0 0 0-13.200-.8A5 5 0 0 0 9 14.500z"/><path d="M16 8v4.500M13.800 10.500l2.200 2.200 2.200-2.200"/><rect x="5" y="18" width="22" height="5" rx="1.500"/><rect x="5" y="25" width="22" height="5" rx="1.500"/><path d="M9 20.500h.01M9 27.500h.01M14 20.500h9M14 27.500h9"/></svg></span><span>Azure Local <em>Update Assistant</em></span></div>
+  <nav class="tabs" id="tabs"></nav>
+</div></header>
+<main><div class="status" id="status">収集サーバーに接続中...</div><div id="content"></div></main>
+<dialog id="dialog"></dialog>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const TABS = [["check","① 事前チェック"],["update","② 更新作業"],["extension","③ Extension の状態"],["|",""],["how","アーキテクチャー確認"],["summary","補足情報"],["settings","接続設定"]];
+let page = TABS.some(([id]) => id === location.hash.slice(1)) ? location.hash.slice(1) : "check";
+let data = null, rules = [], server = null, loadedStamp = null, polling = false, showAll = false, queue = [], lastLive = 0;
+
+const arr = v => v == null ? [] : Array.isArray(v) ? v : [v];
+const get = (o, k) => { if (!o || typeof o !== "object") return undefined; const f = Object.keys(o).find(x => x.toLowerCase() === k.toLowerCase()); return f === undefined ? undefined : o[f]; };
+const s = (o, k) => { const v = get(o, k); return v == null ? "" : String(v); };
+const low = v => String(v == null ? "" : v).toLowerCase();
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
+const add = (parent, tag, cls, text) => { const n = el(tag, cls, text); parent.append(n); return n; };
+const panel = (title, sub) => { const p = add($("content"), "section", "panel"); if (title) add(p, "h2", "", title); if (sub) add(p, "p", "muted", sub); return p; };
+const button = (parent, text, cls, onClick) => { const b = add(parent, "button", cls, text); b.type = "button"; b.addEventListener("click", onClick); return b; };
+const when = v => { const t = Date.parse(v); return Number.isFinite(t) && new Date(t).getFullYear() > 2000 ? new Date(t).toLocaleString("ja-JP") : "不明"; };
+const table = (parent, heads) => { const t = add(parent, "table"), h = add(t, "tr"); heads.forEach(x => add(h, "th", "", x)); return t; };
+const pill = (parent, text, cls) => add(parent, "span", "pill " + (cls || ""), text);
+const post = (path, body) => fetch(path, { method: "POST", headers: { "X-Assistant": "1", "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+
+/* ---------- model ---------- */
+const failed = i => !/^(success|0)$/i.test(s(i, "status"));
+const sevRank = i => ({ critical: 3, "2": 3, warning: 2, "1": 2 })[low(get(i, "severity"))] || 1;
+const SEV = ["", "参考", "警告", "重大"];
+const checkItems = () => arr(get(get(data, "checkFiles"), "results"));
+const checkTime = () => Date.parse(s(get(data, "checkFiles"), "finishedUtc"));
+const ruleId = r => s(r, "what");
+const rechecks = () => new Map(arr(get(server, "rechecks")).map(r => [s(r, "id"), r]));
+const acks = () => new Map(arr(get(server, "records")).filter(r => s(r, "type") === "ack").map(r => [s(r, "id"), r]));
+
+function buildModel(items, ruleList, rc, ak, finished) {
+  const used = new Set();
+  const rows = ruleList.map(rule => {
+    const re = new RegExp(s(rule, "match"), "i");
+    const mine = items.filter((i, n) => { if (used.has(n) || !re.test(s(i, "title"))) return false; used.add(n); return true; });
+    return { rule, items: mine };
+  });
+  const rest = items.filter((i, n) => !used.has(n));
+  if (rest.length) rows.push({ rule: { area: "その他", section: "その他", what: "分類されていない項目", ok: "Status が SUCCESS", todo: "詳細の内容を確認する", probe: "" }, items: rest });
+  return rows.map(row => {
+    const ng = row.items.filter(failed), rank = ng.length ? Math.max(...ng.map(sevRank)) : 0;
+    const impact = row.items.length ? Math.max(...(ng.length ? ng : row.items).map(sevRank)) : 0;
+    let recheck = rc.get(ruleId(row.rule));
+    if (recheck && Number.isFinite(finished) && Date.parse(s(recheck, "atUtc")) < finished) recheck = null;
+    let state = !row.items.length ? "none" : !ng.length ? "ok" : rank >= 2 ? "action" : "info";
+    // a failed re-check of a reference-only item is not a new problem: the official check does not block on it
+    if (state !== "none" && recheck && !get(recheck, "ok")) state = state === "info" || (state === "ok" && impact < 2) ? "info" : "action";
+    else if (state === "action" && recheck && get(recheck, "ok")) state = "rechecked";
+    return { ...row, ng, rank, impact, recheck, ack: ak.get(ruleId(row.rule)), state };
+  });
+}
+const model = () => buildModel(checkItems(), rules, rechecks(), acks(), checkTime());
+
+const DONE_STATES = ["installed", "obsolete", "obsoleted", "notapplicable"];
+const ACTIVE = /^(updateinprogress|preparationinprogress|installing|preparing|downloading|healthchecking)$/i;
+const updates = () => arr(get(data, "updates")).filter(u => u && typeof u === "object");
+function targetUpdate(list = updates()) {
+  return list.filter(u => !DONE_STATES.includes(low(get(u, "state"))))
+    .sort((a, b) => (low(get(b, "state")) === "readytoinstall") - (low(get(a, "state")) === "readytoinstall") || s(b, "version").localeCompare(s(a, "version"), undefined, { numeric: true }))[0];
+}
+const updateFailures = u => arr(get(u, "healthCheckResult")).filter(failed);
+function verdict(u, now = Date.now()) {
+  if (!u) return { text: "対象の更新がありません", cls: "info", reasons: [] };
+  const ng = updateFailures(u), crit = ng.filter(i => sevRank(i) === 3), warn = ng.filter(i => sevRank(i) === 2);
+  const t = Date.parse(s(u, "healthCheckDate")), reasons = [];
+  if (low(get(u, "state")) !== "readytoinstall") reasons.push("状態が " + (s(u, "state") || "不明") + "（ReadyToInstall ではありません）");
+  if (crit.length) reasons.push("重大な失敗が " + crit.length + " 件");
+  if (!Number.isFinite(t) || new Date(t).getFullYear() < 2000) reasons.push("この更新は事前チェックをしていません");
+  else if (now - t > 3 * 86400000) reasons.push("チェックから 3 日を超えています");
+  if (reasons.length) return { text: "まだ更新できません", cls: "bad", reasons };
+  if (warn.length) return { text: "警告内容の確認が必要です", cls: "warn", reasons: ["警告が " + warn.length + " 件"] };
+  return { text: "更新できる状態です", cls: "good", reasons: [] };
+}
+function updateBlockers(kind, u) {
+  const reasons = [], state = low(get(u, "state"));
+  if (!data || !u) return ["対象の更新がありません"];
+  if (["starting", "running"].includes(currentRun().phase)) return ["更新作業中です。上の「更新作業の状況」を確認してください"];
+  if (updates().some(x => ACTIVE.test(s(x, "state"))) || ACTIVE.test(s(get(data, "environment"), "state"))) reasons.push("別の処理が実行中です");
+  const tasks = get(server, "tasks");
+  if (get(get(tasks, "update"), "running")) reasons.push("このツールから操作を実行中です");
+  if (get(get(server, "precheck"), "running")) reasons.push("ヘルスチェックを実行中です");
+  if (kind === "prepare" && !["ready", "readytoinstall", "healthcheckfailed", "healthcheckexpired", "preparationfailed", "downloadfailed"].includes(state)) reasons.push("この状態では準備できません");
+  if (kind === "resume" && state !== "installationfailed") reasons.push("インストールに失敗した更新だけが対象です");
+  if (kind === "install") {
+    const crit = updateFailures(u).some(i => sevRank(i) === 3);
+    if (crit) reasons.push("重大な失敗が残っています");
+    if (!["readytoinstall", "healthcheckfailed"].includes(state)) reasons.push("先に準備（ReadyToInstall）が必要です");
+  }
+  return reasons;
+}
+
+/* ---------- actions ---------- */
+let sending = "";
+const recheckTask = () => get(get(server, "tasks"), "recheck");
+const recheckingId = () => sending || (get(recheckTask(), "running") ? s(get(recheckTask(), "args"), "id") : "");
+function runRecheck(row) {
+  const re = row.ng.map(i => s(i, "target")).filter(t => /^https?:/i.test(t));
+  const all = row.items.map(i => s(i, "target")).filter(t => /^https?:/i.test(t));
+  const urls = [...new Set(re.length ? re : all)].slice(0, 70);
+  sending = ruleId(row.rule);
+  post("/api/task", { task: "recheck", id: sending, what: sending, probe: s(row.rule, "probe"), urls })
+    .then(async r => { server = await r.json(); if (r.status === 409) queue.unshift(row); })
+    .catch(() => {}).finally(() => { sending = ""; render(); });
+}
+function requestRecheck(row) {
+  const id = ruleId(row.rule);
+  if (id === recheckingId() || queue.some(r => ruleId(r.rule) === id)) return;
+  queue.push(row); drainQueue(); render();
+}
+function drainQueue() {
+  if (isUpdating()) { queue = []; return; }
+  if (sending || !queue.length || get(recheckTask(), "running")) return;
+  runRecheck(queue.shift());
+}
+function dialog(title, build) {
+  const d = $("dialog"); d.replaceChildren(); add(d, "h2", "", title);
+  build(d, () => d.close()); d.showModal();
+}
+function ackDialog(row) {
+  dialog("確認済みとして記録", (d, close) => {
+    add(d, "p", "muted", ruleId(row.rule) + "。このツール内の記録だけです。Azure Local の判定は変わりません。");
+    const note = add(d, "textarea"); note.rows = 3; note.placeholder = "確認した内容（例: 接続を再確認して問題なし）";
+    const r = add(d, "div", "row"); button(r, "キャンセル", "", close);
+    button(r, "記録する", "primary", async () => { if (!note.value.trim()) { note.focus(); return; } await post("/api/record", { id: ruleId(row.rule), what: ruleId(row.rule), note: note.value.trim() }); close(); poll(); });
+  });
+}
+function updateDialog(kind, u) {
+  const warn = updateFailures(u).filter(i => sevRank(i) === 2);
+  dialog(kind === "prepare" ? "更新の準備を開始" : kind === "resume" ? "中断した更新を再実行" : "更新のインストールを開始", (d, close) => {
+    add(d, "p", "", s(u, "displayName") + "（" + s(u, "version") + "）");
+    add(d, "div", "banner", kind === "prepare" ? "ダウンロードと事前チェックを行います。数十分かかります。ノードは再起動しません。" : kind === "resume" ? "失敗した更新を、もう一度実行します（公式の再実行方法）。ノードが再起動し、VM が移動することがあります。原因が直っていないと、同じ工程でまた止まります。" : "ノードが順に再起動し、VM は移動します。数時間かかり、途中で止める操作はこのツールにありません。");
+    add(d, "p", "muted", "公式コマンド Start-SolutionUpdate を実行します。ただし、サードパーティ ツールからの更新は Microsoft のサポート対象外です。");
+    const boxes = [];
+    const box = text => { const l = add(d, "label"), c = add(l, "input"); c.type = "checkbox"; add(l, "span", "", text); c.addEventListener("change", check); boxes.push(c); return c; };
+    if (kind === "install") { box("バックアップ ジョブを停止しました"); box("メンテナンス時間を確保し、利用者に連絡しました"); }
+    if (kind === "resume") { box("エラーの内容を確認し、原因に対処しました（停電などの中断は、復旧とヘルスチェックを済ませました）"); box("メンテナンス時間を確保し、利用者に連絡しました"); }
+    box("このツール独自の操作であることを理解して実行します");
+    let ignore = null;
+    if (kind !== "prepare" && (warn.length || low(get(u, "state")) === "healthcheckfailed")) {
+      add(d, "p", "muted", "警告: " + (warn.map(i => s(i, "title")).join("、") || "内容は事前チェック画面で確認してください"));
+      ignore = box("警告の内容を確認し、無視して進めます（-IgnoreWarnings）");
+    }
+    add(d, "p", "muted", "確認のため、バージョン " + s(u, "version") + " を入力してください。");
+    const input = add(d, "input"); input.type = "text"; input.addEventListener("input", check);
+    const r = add(d, "div", "row"); button(r, "キャンセル", "", close);
+    const go = button(r, "実行", "primary", async () => { go.disabled = true; await post("/api/task", { task: "update", action: kind, resourceId: s(u, "resourceId"), version: input.value.trim(), ignoreWarnings: !!(ignore && ignore.checked) }); close(); poll(); });
+    function check() { go.disabled = !(boxes.every(c => c.checked) && input.value.trim() === s(u, "version")); }
+    check();
+  });
+}
+
+/* ---------- report ---------- */
+function maskText(text, words) {
+  let out = text.replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, "x.x.x.x").replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, "{guid}");
+  [...words].filter(w => w && w.length > 2).sort((a, b) => b.length - a.length).forEach((w, n) => { out = out.replace(new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), "name" + (n + 1)); });
+  return out;
+}
+function reportData() {
+  const rows = model();
+  return {
+    generatedUtc: new Date().toISOString(),
+    testOverride: get(data, "testOverride") || null,
+    checkRun: { scope: s(get(data, "checkFiles"), "scope"), finishedUtc: s(get(data, "checkFiles"), "finishedUtc"), total: checkItems().length },
+    environment: { state: s(get(data, "environment"), "state"), healthState: s(get(data, "environment"), "healthState"), currentVersion: s(get(data, "environment"), "currentVersion") },
+    updates: updates().map(u => ({ displayName: s(u, "displayName"), version: s(u, "version"), state: s(u, "state"), healthState: s(u, "healthState"), healthCheckDate: s(u, "healthCheckDate") })),
+    failedChecks: rows.filter(r => r.ng.length).map(r => ({ check: ruleId(r.rule), severity: SEV[r.rank], items: r.ng.map(i => ({ title: s(i, "title"), severity: s(i, "severity"), target: s(i, "target"), node: s(i, "node"), detail: s(i, "detail") })), recheck: r.recheck ? { atUtc: s(r.recheck, "atUtc"), ok: get(r.recheck, "ok"), rows: arr(get(r.recheck, "rows")) } : null, adminNote: r.ack ? s(r.ack, "detail") : "" })),
+    frequentFailures: frequentFailures().slice(0, 40),
+    updateStepFailures: stepFailures(),
+    runHistory: arr(get(data, "runHistory")),
+    adminRecords: arr(get(server, "records")),
+    collectionErrors: arr(get(data, "errors"))
+  };
+}
+function exportDialog() {
+  dialog("エクスポート（Microsoft への報告ファイル）", (d, close) => {
+    add(d, "p", "muted", "失敗項目、再確認の結果、履歴を 1 つの HTML ファイル（JSON 付き）にします。自動では送信しません。サポート要求に添付する前に、中身を確認してください。");
+    const l = add(d, "label"), mask = add(l, "input"); mask.type = "checkbox"; mask.checked = true; add(l, "span", "", "ノード名、IP アドレス、GUID を伏せる");
+    add(d, "p", "muted", "ほかに伏せる語（ドメイン名、クラスター名など。カンマ区切り）");
+    const extra = add(d, "input"); extra.type = "text";
+    const r = add(d, "div", "row"); button(r, "キャンセル", "", close);
+    button(r, "作成して保存", "primary", () => {
+      let json = JSON.stringify(reportData(), null, 2);
+      if (mask.checked) json = maskText(json, new Set([...extra.value.split(","), ...s(data, "node").split(","), ...arr(get(data, "clusterNodes")).map(n => s(n, "name"))].map(x => x.trim())));
+      const esc = json.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+      const html = "<!doctype html><meta charset=\"utf-8\"><title>Azure Local update report</title><h1>Azure Local update readiness report</h1><p>Generated by a third-party helper tool. Review before sharing.</p><pre>" + esc + "</pre>";
+      const a = el("a"); a.href = URL.createObjectURL(new Blob([html], { type: "text/html" })); a.download = "azurelocal-report-" + new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "") + ".html"; document.body.append(a); a.click(); a.remove(); close();
+    });
+  });
+}
+
+/* ---------- icons (simple original drawings) ---------- */
+const ICONS = {
+  cloud: "M7 18h10a4 4 0 0 0 .6-7.96A6 6 0 0 0 6.1 9.6 4.2 4.2 0 0 0 7 18z",
+  update: "M20 11a8 8 0 0 0-14.3-4.4M4 4v4h4M4 13a8 8 0 0 0 14.3 4.4M20 20v-4h-4M12 8v7M9 12l3 3 3-3",
+  server: "M4 4h16v6H4zM4 14h16v6H4zM7 7h.01M7 17h.01M11 7h6M11 17h6",
+  cluster: "M9 3h6v6H9zM3 15h6v6H3zM15 15h6v6h-6zM12 9v3M6 15v-3h12v3",
+  vm: "M3 4h18v12H3zM8 20h8M12 16v4M9 8h6v4H9z",
+  disk: "M4 6c0-4 16-4 16 0s-16 4-16 0v12c0 4 16 4 16 0V6M4 12c0 4 16 4 16 0",
+  wrench: "M15 3a6 6 0 0 0-5.6 8L3 17.5 6.500 21l6.400-6.400A6 6 0 0 0 21 9l-4 3-4-4 3-4z",
+  gear: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3",
+  check: "M9 3h6v3H9zM9 4.500H5V21h14V4.500h-4M8 13l3 3 5-6",
+  file: "M6 2h9l4 4v16H6zM15 2v5h4M9 12h7M9 16h7",
+  export: "M12 3v12M7 10l5 5 5-5M4 17v4h16v-4",
+  list: "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01",
+  redo: "M20 12a8 8 0 1 1-2.600-5.900M20 3v5h-5",
+  play: "M7 4l13 8-13 8z"
+};
+const NS = "http://www.w3.org/2000/svg";
+function icon(name, size = 20, color = "currentColor") {
+  const n = document.createElementNS(NS, "svg"), path = document.createElementNS(NS, "path");
+  Object.entries({ class: "icon", viewBox: "0 0 24 24", width: size, height: size, fill: "none", stroke: color, "stroke-width": 1.8, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" }).forEach(([k, v]) => n.setAttribute(k, v));
+  path.setAttribute("d", ICONS[name]); n.append(path); return n;
+}
+const iconButton = (parent, name, text, cls, onClick) => { const b = button(parent, text, cls, onClick); b.prepend(icon(name, 18)); return b; };
+
+/* ---------- page: architecture ---------- */
+function svg(parent) { const root = document.createElementNS(NS, "svg"); parent.append(root); return (tag, attrs, text) => { const n = document.createElementNS(NS, tag); Object.entries(attrs).forEach(([k, v]) => n.setAttribute(k, v)); if (text !== undefined) n.textContent = text; root.append(n); return n; }; }
+let fitDiagram = true;
+// Places confirmed on an Azure Local 2611 node. "guess" marks a purpose inferred from the name or contents.
+const INFRA = "C:\\ClusterStorage\\Infrastructure_1\\Shares\\SU1_Infrastructure_1";
+const FILE_GROUPS = [
+  ["共有ボリューム（全ノード共通）: " + INFRA + "\\Updates", [
+    ["HealthCheck\\System", "日次ヘルスチェックの結果（HealthCheckResult.*.json）。判定の元データ", false, "このツールの情報源"],
+    ["HealthCheck\\Solution<バージョン>", "更新ごとの事前チェックの結果", false, "このツールの情報源"],
+    ["Packages\\Solution<バージョン>", "ダウンロードした更新パッケージ", false, ""],
+    ["InstalledVersions", "インストール済みバージョンの記録（InstalledVersions.*.json）", false, ""],
+    ["Caches", "Update Service が持つ情報の控え（Update、UpdateRun、UpdateLocation など）", true, ""],
+    ["Features\\FeatureFlags.json", "更新機能の有効・無効の設定", true, ""],
+    ["Manifests", "更新の一覧定義（今回は空でした）", true, ""],
+    ["HealthCheckBackup-ToolTest", "このツールの「テスト用の書き換え」前のバックアップ", false, "Azure Local 標準外"]
+  ]],
+  ["共有ボリューム（全ノード共通）: " + INFRA, [
+    ["MocArb", "MOC と Arc リソース ブリッジの作業ファイル", false, ""],
+    ["CloudMedia / TemporaryDownloadContent", "展開・更新で使う媒体や一時ダウンロード", true, ""]
+  ]],
+  ["各ノードのプログラム", [
+    ["C:\\NugetStore", "Azure Local の各コンポーネント本体。更新で新しいバージョンのフォルダーが増える", false, ""],
+    ["C:\\NugetStore\\Microsoft.AzureStack.UpdateWinService.*", "Azure Stack HCI Update Service（更新の窓口と判定）", false, ""],
+    ["C:\\NugetStore\\Microsoft.AzureStack.Solution.ECEAgent.Service.*", "ECEAgent（各ノードで手順を実行）", false, ""],
+    ["C:\\NugetStore\\Microsoft.AzureStack.Solution.LCMControllerWinService.*", "LcmController（Azure との更新の連携）", true, ""]
+  ]],
+  ["各ノードのログ（不具合の調査で見る場所）", [
+    ["C:\\MASLogs\\EnvironmentReadiness_Validation_Trace_*.log", "事前チェックの項目ごとの詳しいログ", false, "実行ノードに出力"],
+    ["C:\\MASLogs\\LcmController_*", "LcmController の動作ログ", false, ""],
+    ["C:\\CloudDeployment\\Logs", "初期展開のときのログ（summary.*.xml など）", false, "主に展開時の調査用"],
+    ["C:\\Observability", "各サービスの診断ログ（ECE、CloudManagement、MOC_ARB、URP など）", false, ""],
+    ["C:\\ProgramData\\AzureConnectedMachineAgent\\Log", "Azure Arc エージェントのログ", false, ""],
+    ["イベント ログ AzStackHciEnvironmentChecker", "チェックの個別結果（ID 17205）", false, "このツールの情報源（失敗の履歴）"],
+    ["イベント ログ Microsoft.AzureStack.LCMController.EventSource/Admin", "LcmController のイベント", false, ""]
+  ]]
+];
+function filesPanel() {
+  const p = panel("更新管理に関係するファイルと場所", "Azure Local OS 内の主な場所です。読むためのもので、中身を書き換えないでください。Azure Local のバージョンで変わる可能性があります。");
+  const t = table(p, ["場所", "用途", "確かさ", "補足"]);
+  FILE_GROUPS.forEach(([title, rows]) => {
+    const g = add(t, "tr", "group"); add(g, "td", "", title).colSpan = 4;
+    rows.forEach(([path, use, guess, note]) => { const tr = add(t, "tr"); add(add(tr, "td"), "code", "", path); add(tr, "td", "", use); pill(add(tr, "td"), guess ? "推定" : "実機で確認", guess ? "info" : "good"); add(tr, "td", "", note); });
+  });
+}
+function howPage() {
+  const p = panel(), head = add(p, "div", "head");
+  add(head, "h2", "", "更新の正常性チェックの流れ");
+  const sizes = add(head, "div", "row");
+  [[true, "標準の大きさ"], [false, "幅いっぱいに広げる"]].forEach(([fit, label]) => { const b = button(sizes, label, fitDiagram === fit ? "small primary" : "small", () => { fitDiagram = fit; render(); }); b.setAttribute("aria-pressed", String(fitDiagram === fit)); });
+  add(p, "p", "muted", "番号順に読みます。色付きの文字は、このクラスターの今の値です。");
+  const draw = svg(p), root = p.lastChild; root.setAttribute("viewBox", "0 0 1240 580"); root.setAttribute("class", "diagram" + (fitDiagram ? " fit" : ""));
+  const c = name => "var(--cp-" + name + ")";
+  const pic = (name, x, y, size, color) => { const n = icon(name, size, color); n.setAttribute("x", x); n.setAttribute("y", y); root.append(n); };
+  const box = (x, y, w, h, lines, live, o = {}) => {
+    draw("rect", { x, y, width: w, height: h, rx: 14, fill: c("surface"), stroke: c(o.stroke || "border-strong"), "stroke-width": 1.8 });
+    const tx = x + w / 2 + (o.big ? 26 : 0);
+    lines.forEach((line, i) => draw("text", { x: tx, y: y + 30 + i * 21, "text-anchor": "middle", fill: c("text"), "font-size": i ? 14 : 16, "font-weight": i ? 400 : 700 }, line));
+    if (live) draw("text", { x: tx, y: y + h - 11, "text-anchor": "middle", fill: c(o.live || "accent"), "font-size": 14, "font-weight": 700 }, live);
+    if (o.big) pic(o.icon, x + 14, y + (h - 48) / 2, 48, c(o.stroke || "accent"));
+    else if (o.icon) { draw("circle", { cx: x + w - 14, cy: y - 7, r: 20, fill: c("surface"), stroke: c(o.stroke || "border-strong"), "stroke-width": 1.8 }); pic(o.icon, x + w - 27, y - 20, 26, c("accent")); }
+  };
+  const arrow = (x1, y1, x2, y2) => { draw("line", { x1, y1, x2, y2, stroke: c("accent"), "stroke-width": 4 }); const a = Math.atan2(y2 - y1, x2 - x1); draw("polygon", { points: [[x2, y2], [x2 - 14 * Math.cos(a - .45), y2 - 14 * Math.sin(a - .45)], [x2 - 14 * Math.cos(a + .45), y2 - 14 * Math.sin(a + .45)]].map(q => q.join(",")).join(" "), fill: c("accent") }); };
+  const step = (n, x, y, text) => { draw("circle", { cx: x, cy: y, r: 14, fill: c("text") }); draw("text", { x, y: y + 5, "text-anchor": "middle", fill: c("surface"), "font-size": 15, "font-weight": 700 }, n); draw("text", { x: x + 21, y: y + 6, fill: c("text"), "font-size": 15, "font-weight": 700 }, text); };
+  draw("rect", { x: 5, y: 5, width: 1230, height: 135, rx: 14, fill: c("surface-soft") });
+  pic("cloud", 18, 12, 44, c("link")); draw("text", { x: 70, y: 41, fill: c("link"), "font-weight": 700, "font-size": 18 }, "Azure"); draw("text", { x: 70, y: 62, fill: c("link"), "font-size": 14 }, "クラウド");
+  draw("rect", { x: 5, y: 150, width: 1230, height: 425, rx: 14, fill: c("surface-soft") });
+  pic("cluster", 18, 156, 40, c("accent")); draw("text", { x: 66, y: 183, fill: c("accent"), "font-weight": 700, "font-size": 18 }, "Azure Local クラスター（オンプレミス）");
+  const run = arr(get(data, "runHistory"))[0], files = get(data, "checkFiles"), health = s(get(data, "environment"), "healthState");
+  const hc = /fail/i.test(health) ? "danger" : /warn/i.test(health) ? "link" : "success";
+  const scope = s(files, "scope") === "System" ? "日次チェック" : s(files, "scope") ? "更新前チェック" : "";
+  box(320, 40, 340, 85, ["Azure の更新情報", "updates / updateRuns"], "このツールは読みません", { stroke: "link", live: "link", icon: "cloud", big: true });
+  box(820, 40, 350, 85, ["Azure Update Manager", "Azure ポータル"], "", { stroke: "link", icon: "update", big: true }); arrow(662, 82, 816, 82); step("7", 840, 22, "結果を確認");
+  step("1", 40, 220, "きっかけ");
+  box(25, 242, 260, 100, ["日次チェック / 更新の準備", "手動実行もできる"], run ? "直近: " + when(s(run, "startUtc")) : "", { icon: "play" });
+  arrow(287, 292, 336, 362);
+  box(340, 215, 300, 72, ["Cloud Management", "Azure へ届ける係"], "", { icon: "cloud" }); arrow(490, 193, 490, 129); step("6", 512, 162, "Azure へ同期");
+  box(340, 340, 300, 112, ["Update Service", "窓口と判定の係"], "判定: " + (health || "不明"), { stroke: "accent", live: hc, icon: "update" }); arrow(490, 338, 490, 291);
+  step("2", 672, 322, "実行を依頼"); arrow(642, 396, 716, 396);
+  box(720, 340, 205, 112, ["Orchestrator (ECE)", "順に進める係"], run ? s(run, "minutes") + " 分（直近）" : "", { icon: "gear" });
+  step("3", 955, 200, "各ノードで確認"); arrow(927, 396, 956, 396);
+  const nodes = arr(get(data, "clusterNodes"));
+  box(960, 232, 262, 220, ["ECEAgent と検証モジュール"], checkItems().length ? "記録 " + checkItems().length + " 件を確認" : "", { icon: "check" });
+  if (nodes.length > 5) draw("text", { x: 1022, y: 280 + 4 * 28 + 16, fill: c("text"), "font-size": 15 }, "ほか " + (nodes.length - 4) + " 台");
+  nodes.slice(0, nodes.length > 5 ? 4 : 5).forEach((n, i) => { const y = 280 + i * 28; pic("server", 990, y, 22, c("text")); draw("text", { x: 1022, y: y + 16, fill: c("text"), "font-size": 15 }, s(n, "name") + (s(n, "state") ? "  " + s(n, "state") : "")); });
+  step("4", 952, 475, "結果を保存"); arrow(1092, 454, 1092, 492);
+  box(960, 496, 262, 74, ["共有ボリュームの JSON"], (scope ? scope + " " : "") + (files ? when(s(files, "finishedUtc")) : "未収集"), { icon: "file" });
+  step("5", 600, 510, "集計して判定"); draw("line", { x1: 958, y1: 533, x2: 490, y2: 533, stroke: c("accent"), "stroke-width": 4 }); arrow(490, 533, 490, 456);
+  filesPanel();
+}
+
+/* ---------- page: pre-check ---------- */
+function checkPage() {
+  const u = targetUpdate(), v = verdict(u), rows = model(), files = get(data, "checkFiles");
+  const updating = isUpdating();
+  if (updating) updatingPanel();
+  overrideBanner();
+  progressPanel();
+  const top = panel(), th = add(top, "div", "head");
+  add(th, "h2", "", "更新準備状況の総合判断");
+  iconButton(th, "export", "チェック内容のエクスポート", "", exportDialog).disabled = !files;
+  if (u) add(top, "p", "lead", "対象の更新: " + s(u, "displayName") + "（" + s(u, "version") + "）");
+  const vl = add(top, "div", "verdict"); pill(vl, updating ? "更新作業中" : v.text, updating ? "warn" : v.cls); if (!updating && v.reasons.length) add(vl, "span", "", "理由: " + v.reasons.join("、"));
+  if (!files) { add(top, "div", "banner", "チェック結果の一覧を取得できていません。収集中の場合は、しばらくお待ちください。"); iconButton(add(top, "div", "row"), "cloud", "情報を読み直す", "", reload).disabled = !!get(server, "collecting"); return; }
+  const scope = s(files, "scope") === "System" ? "日次チェック" : "更新前チェック（" + s(files, "scope") + "）";
+  const checked = rows.filter(r => r.items.length), by = state => checked.filter(r => r.state === state);
+  const failedRecords = checkItems().filter(failed).length;
+  add(top, "h3", "lead", "チェック項目 " + checked.length + " 件の内訳");
+  const m = add(top, "div", "metrics");
+  [["action", "対処が必要", "bad", "更新の前に直す"], ["rechecked", "エラー後に個別確認済み", "good", "再確認で OK。公式の判定は未更新"], ["info", "参考", "info", "失敗でも更新は止まらない"], ["ok", "合格", "good", "対応は不要"]].forEach(([state, label, cls, note]) => { const d = add(m, "div", "metric"); add(d, "b", cls, by(state).length + " 項目"); add(d, "span", "", label); add(d, "small", "", note); });
+  add(top, "p", "", "公式チェックの記録は " + checkItems().length + " 件（合格 " + (checkItems().length - failedRecords) + " 件、失敗 " + failedRecords + " 件）です。ディスクやノードごとの記録を、上の " + checked.length + " 項目にまとめています。");
+  add(top, "p", "muted", scope + "、" + when(s(files, "finishedUtc")) + " 完了時点の記録です。");
+  const busy = !!recheckingId() || queue.length > 0;
+  const err = get(get(get(server, "tasks"), "recheck"), "error"); if (err) add(top, "div", "banner", "再確認できませんでした: " + err);
+  const shown = rows.filter(r => showAll || r.ng.length || r.recheck);
+  const list = panel("チェック項目と結果"), views = add(list, "div", "row");
+  [[false, "失敗した項目のみを表示"], [true, "すべての項目を表示"]].forEach(([all, label]) => { const b = iconButton(views, all ? "list" : "wrench", label, showAll === all ? "primary" : "", () => { showAll = all; render(); }); b.setAttribute("aria-pressed", String(showAll === all)); b.classList.add("keep"); });
+  add(list, "p", "muted", showAll
+    ? "すべての項目を表示中: " + shown.length + " 項目（今回の記録あり " + checked.length + "、記録なし " + (shown.length - checked.length) + "）"
+    : "失敗した項目を表示中: " + shown.length + " 項目（全 " + checked.length + " 項目のうち、合格 " + by("ok").length + " 項目は非表示）");
+  if (!shown.length) add(list, "p", "", "失敗した項目はありません。");
+  else {
+    const t = table(list, ["確認していること / 合格の条件", "公式チェックの結果", "NG のとき管理者がすること", "今の再確認"]);
+    let area = "";
+    const order = { action: 0, rechecked: 1, info: 2, ok: 3, none: 4 };
+    shown.sort((a, b) => (showAll ? 0 : order[a.state] - order[b.state])).forEach(r => {
+      if (showAll && s(r.rule, "area") !== area) { area = s(r.rule, "area"); const g = add(t, "tr", "group"); add(g, "td", "", area).colSpan = 4; }
+      const tr = add(t, "tr", r.state === "action" ? "fail" : "");
+      const a = add(tr, "td"); add(a, "b", "", ruleId(r.rule)); add(a, "div", "muted", s(r.rule, "ok"));
+      const b = add(tr, "td");
+      pill(b, r.state === "none" ? "今回は記録なし" : r.ng.length ? SEV[r.rank] + "：" + r.items.length + " 件中 " + r.ng.length + " 件が失敗" : r.items.length + " 件すべて合格", r.state === "none" ? "info" : !r.ng.length ? "good" : r.rank === 3 ? "bad" : r.rank === 2 ? "warn" : "info");
+      if (r.ng.length) { const d = add(b, "details"); add(d, "summary", "", "対象と内容"); const ul = add(d, "ul"); r.ng.slice(0, 20).forEach(i => add(ul, "li", "", [s(i, "node"), s(i, "target"), s(i, "detail")].filter(Boolean).join(" · "))); }
+      add(tr, "td", "", !(r.ng.length || showAll) ? "" : updating ? "更新の完了後に確認" : s(r.rule, "todo"));
+      const e = add(tr, "td");
+      if (r.recheck) {
+        const passed = get(r.recheck, "ok"), note = !passed && r.state === "info";
+        pill(e, passed ? "OK" : note ? "参考（更新は止まりません）" : "NG", passed ? "good" : note ? "info" : "bad"); add(e, "span", "muted", " " + when(s(r.recheck, "atUtc")));
+        if (note) { add(e, "div", "", "公式チェックでも重要度は「参考」です。"); const first = arr(get(r.recheck, "rows")).find(x => !get(x, "ok")); if (first) add(e, "div", "muted", s(first, "detail")); }
+        const d = add(e, "details"); add(d, "summary", "", "結果"); const ul = add(d, "ul"); arr(get(r.recheck, "rows")).filter((x, n) => !get(x, "ok") || n < 6).forEach(x => add(ul, "li", "", s(x, "node") + ": " + s(x, "detail")));
+      }
+      const br = add(e, "div", "row");
+      if (s(r.rule, "probe")) {
+        const now = recheckingId() === ruleId(r.rule), waiting = queue.some(q => ruleId(q.rule) === ruleId(r.rule));
+        const run = iconButton(br, "redo", now ? "確認中..." : waiting ? "順番待ち" : "再確認", "small", () => requestRecheck(r)); run.disabled = now || waiting || r.state === "none";
+      }
+      else if (r.ng.length) add(br, "span", "muted", "個別確認は未対応（公式チェックで確認）");
+      if (r.ng.length) button(br, r.ack ? "確認済み ✓" : "確認済みにする", "small", () => ackDialog(r));
+      if (r.ack) add(e, "div", "muted", "記録: " + s(r.ack, "detail"));
+    });
+  }
+  nextCheck(rows, v);
+  if (updating) document.querySelectorAll("#content button:not(.keep)").forEach(b => { b.disabled = true; });
+}
+const AREA_NAMES = { "UpdateReadines Cloud Health": "クラスター全体の状態", "Azure Local DNS": "DNS", "Azure Local Connectivity": "Azure への接続", "Azure Local External Active Directory": "Active Directory", "Azure Local Validated Recipe": "検証済みの構成", "Azure Local Hardware": "ハードウェア", "Azure Local Network": "ネットワーク", "Azure Local Arc Integration": "Azure Arc 連携", "Azure Local SBE Health": "ハードウェア ベンダー拡張 (SBE)", "Azure Local LLDP Validation": "スイッチ情報 (LLDP)", "Azure Local VSR Drift Detection Validation": "構成のずれ", "Azure Local Security": "セキュリティ", "Azure Local SDN Network Controller": "SDN ネットワーク コントローラー", "Azure Local SLB Network": "SDN ロード バランサー", "Azure Local ARB Stack": "Arc リソース ブリッジ", "Azure Stack HCI GroupPolicy": "グループ ポリシー", "EnvironmentValidatorPreUpdate": "仕上げの確認" };
+const progress = () => get(get(get(server, "tasks"), "progress"), "result");
+function isUpdating() {
+  const phase = currentRun().phase;
+  if (phase === "starting" || phase === "running") return true;
+  return !get(get(get(server, "tasks"), "run"), "result") && /updateinprogress/i.test(s(get(data, "environment"), "state"));
+}
+const checking = () => !isUpdating() && (!!get(progress(), "running") || !!get(get(server, "precheck"), "running") || /inprogress|healthchecking/i.test(s(get(data, "environment"), "healthState") + " " + s(get(data, "environment"), "state")));
+function updatingPanel() {
+  const run = currentRun(), box = panel("更新作業を実行中です"); box.classList.add("notice");
+  add(box, "p", "lead", "更新が終わるまで、この画面の操作はできません。進み具合は「② 更新作業」タブで確認してください。");
+  const path = stepTree(run.update).path;
+  if (path.length) add(box, "p", "", "いまの工程: " + path.map(x => x.name).join(" → "));
+  add(box, "p", "muted", "下の内容は更新前のチェック結果です。");
+}
+function progressPanel() {
+  const p = progress();
+  if (!checking()) return;
+  const box = panel("公式チェックを実行中です");
+  if (!get(p, "running")) { add(box, "p", "lead", "進み具合を読み取っています..."); const e = get(get(get(server, "tasks"), "progress"), "error"); if (e) add(box, "div", "banner", "進み具合を読み取れませんでした: " + e); return; }
+  const total = Number(get(p, "total")) || 0, done = Number(get(p, "done")) || 0, steps = arr(get(p, "steps"));
+  const now = steps.filter(x => s(x, "status") === "InProgress").map(x => AREA_NAMES[s(x, "name")] || s(x, "name"));
+  add(box, "p", "lead", "チェック分野 " + total + " のうち " + done + " が完了" + (now.length ? "（実行中: " + now.join("、") + "）" : ""));
+  const m = add(box, "div", "meter big"), bar = add(m, "i"); bar.style.width = (total ? Math.round(done / total * 100) : 0) + "%";
+  const usual = Number(get(p, "usualRecords")) || 0;
+  add(box, "p", "", "経過 " + s(p, "elapsed") + " 分、残り約 " + s(p, "eta") + " 分（前回の所要時間からの目安）。個別チェックの記録 " + s(p, "records") + " 件" + (usual ? "（前回の合計 " + usual + " 件）" : ""));
+  const d = add(box, "details"); add(d, "summary", "", "分野ごとの状況"); const list = add(d, "div", "steps");
+  steps.forEach(x => { const st = s(x, "status"), row = add(list, "div"); pill(row, !st ? "これから" : st === "InProgress" ? "実行中" : /success/i.test(st) ? "完了" : /skip/i.test(st) ? "対象外" : "エラー", !st ? "info" : st === "InProgress" ? "warn" : /success|skip/i.test(st) ? "good" : "bad"); add(row, "span", "", (AREA_NAMES[s(x, "name")] || s(x, "name")) + (st ? "（" + s(x, "minutes") + " 分）" : Number(get(x, "usual")) ? "（前回 " + s(x, "usual") + " 分）" : "")); });
+}
+function overrideBanner() {
+  const o = get(data, "testOverride");
+  if (o) add($("content"), "div", "banner bad", "テスト用の書き換えが有効です（" + when(s(o, "atUtc")) + "、" + s(o, "count") + " 件）。表示中の合格には、書き換えた結果が含まれます。本来の状態ではありません。戻すには下の「（テスト用）非サポートな対応」を使います。");
+}
+function reload() { post("/api/collect").then(() => poll()); }
+const rewritable = rows => rows.filter(r => r.recheck && get(r.recheck, "ok") && r.ng.some(i => sevRank(i) >= 2));
+function nextCheck(rows, v) {
+  const off = panel("更新の準備状況を事前チェック");
+  add(off, "p", "lead", isUpdating() ? "更新作業中のため、いまは実行できません。" : "目的に合わせて、次の 3 つから選んでください。");
+  const pre = get(server, "precheck"), running = checking();
+  const busy = !!recheckingId() || queue.length > 0;
+  const targets = rows.filter(r => r.ng.length && s(r.rule, "probe"));
+  const failedNow = rows.filter(r => r.ng.length), done = failedNow.filter(r => r.recheck), ready = rewritable(rows);
+  const override = get(get(server, "tasks"), "override");
+  const best = isUpdating() || running || v.cls === "good" ? 0 : targets.some(r => !r.recheck) ? 1 : 2;
+  const grid = add(off, "div", "choices");
+  const choice = (n, name, title, when_, what) => {
+    const d = add(grid, "div", "choice" + (best === n ? " best" : "")), h = add(d, "div", "title"), badge = add(h, "span", "badge");
+    badge.append(icon(name, 30)); add(h, "h3", "", title);
+    if (best === n) pill(d, "いまはこちらがおすすめ", "bad");
+    add(d, "p", "", when_); add(d, "p", "muted", what);
+    return d;
+  };
+  const actions = d => add(d, "div", "actions");
+
+  const one = choice(1, "redo", "失敗した項目をまとめて再確認（数分）", "一時的なエラーかどうかを、すぐに確かめます。", "失敗した項目だけを全ノードで調べます。これだけでは Azure Local の判定は変わりません。");
+  if (done.length) add(one, "p", "", "再確認の結果: OK " + done.filter(r => get(r.recheck, "ok")).length + " 項目、NG " + done.filter(r => !get(r.recheck, "ok") && r.state !== "info").length + " 項目、参考 " + done.filter(r => !get(r.recheck, "ok") && r.state === "info").length + " 項目");
+  if (failedNow.length > targets.length) add(one, "p", "muted", (failedNow.length - targets.length) + " 項目は個別の再確認に未対応です。");
+  add(one, "p", "muted", ready.length ? "テスト用の対応: 再確認で OK の " + ready.length + " 項目を反映できます。" : "テスト用の対応は、再確認で OK の項目があると使えます。");
+  const a1 = actions(one);
+  const ob = iconButton(a1, "redo", busy ? "再確認中...（残り " + (queue.length + 1) + "）" : "再確認する", best === 1 ? "primary" : "", () => { queue = targets.slice(); drainQueue(); render(); }); ob.disabled = busy || running || !targets.length;
+  const zb = iconButton(a1, "wrench", "（テスト用）非サポートな対応", "danger", () => overrideDialog(ready)); zb.disabled = busy || running || !!get(override, "running") || !(ready.length || get(data, "testOverride"));
+
+  const two = choice(2, "check", "公式チェックを実行（数十分）", "原因を直したら、こちらで判定を更新します。", "Azure Local の日次ヘルスチェックを 1 回実行します。修復や更新はしません。");
+  if (get(pre, "error")) add(two, "div", "banner", "公式チェック: " + s(pre, "error")); else if (get(pre, "completedUtc")) add(two, "p", "", "公式チェック完了: " + s(pre, "result"));
+  const pb = iconButton(actions(two), "check", running ? "公式チェックを実行中..." : "公式チェックを実行する", best === 2 ? "primary" : "", () => dialog("公式の日次ヘルスチェックを実行", (d, close) => { add(d, "p", "", "実行中の更新がない場合に 1 回だけ実行します。修復や更新はしません。"); const r = add(d, "div", "row end"); button(r, "キャンセル", "", close); button(r, "実行", "primary", async () => { await post("/api/precheck"); close(); lastProgress = 0; poll(); }); })); pb.disabled = running;
+
+  const three = choice(3, "cloud", "Azure Local の情報を読み直す（1〜2 分）", "ほかの画面や自動実行で結果が変わったときに使います。", "Azure Local がすでに持っている情報を取り直して、この画面に表示します。新しいチェックは実行しません。");
+  add(three, "p", "muted", data ? "表示中の情報: " + when(s(data, "capturedAtUtc")) : "");
+  const rb = iconButton(actions(three), "cloud", get(server, "collecting") ? "読み直し中..." : "情報を読み直す", "", reload); rb.disabled = !!get(server, "collecting");
+
+  const res = get(override, "result");
+  if (get(override, "running")) add(off, "div", "banner", "テスト用の処理を実行中です（数分かかることがあります）...");
+  else if (get(override, "error")) add(off, "div", "banner", "実行できませんでした: " + s(override, "error"));
+  else if (res) add(off, "div", "banner", (s(res, "action") === "apply" ? "書き換えました: " : "元に戻しました: ") + s(res, "count") + (s(res, "action") === "apply" ? " 件" : " ファイル") + "。実行前は「" + s(res, "before") + "」、実行後は「" + s(res, "after") + "」です。" + (s(res, "before") === s(res, "after") ? " Azure Local の判定は変わっていません。" : ""));
+}
+function overrideDialog(ready) {
+  const u = targetUpdate();
+  dialog("（テスト用）非サポートな対応", (d, close) => {
+    add(d, "div", "banner", "再確認で OK だった項目だけ、Azure Local が保存しているチェック結果を成功に書き換えます。Microsoft のサポート対象外です。本番環境では使わないでください。次の公式チェックで、本来の結果に戻ります。");
+    if (ready.length) { add(d, "p", "", "反映する項目（重大・警告の失敗）:"); const ul = add(d, "ul"); ready.forEach(r => add(ul, "li", "", ruleId(r.rule) + "（再確認 " + when(s(r.recheck, "atUtc")) + "）")); }
+    else add(d, "p", "", "反映できる項目はありません。元に戻す操作だけができます。");
+    add(d, "p", "muted", "再確認で NG の項目と、再確認していない項目は、失敗のまま残ります。元のファイルはバックアップします。");
+    const box = (text, checked) => { const l = add(d, "label"), c = add(l, "input"); c.type = "checkbox"; c.checked = checked; add(l, "span", "", text); return c; };
+    const lab = box("これはテスト環境で、壊れても問題ありません", false);
+    const restart = box("Update Service を再起動して読み直させる（数分間、更新の情報が取れなくなります）", true);
+    add(d, "p", "muted", "確認のため TEST と入力してください。");
+    const input = add(d, "input"); input.type = "text";
+    const r = add(d, "div", "row end"); button(r, "キャンセル", "", close);
+    const send = action => async () => { await post("/api/task", { task: "override", action, version: u ? s(u, "version") : "", restartService: restart.checked }); close(); poll(); };
+    const undo = button(r, "元に戻す", "", send("restore")), go = button(r, "書き換える", "danger", send("apply"));
+    const check = () => { const ok = lab.checked && input.value.trim() === "TEST"; go.disabled = !ok || !ready.length; undo.disabled = !ok; };
+    lab.addEventListener("change", check); input.addEventListener("input", check); check();
+  });
+}
+
+/* ---------- page: update ---------- */
+const RUNNING = /^(installing|preparing|downloading|healthchecking)$/i;
+const STATE_NAMES = { ready: "準備前", readytoinstall: "インストール可能", installing: "インストール中", preparing: "準備中", downloading: "ダウンロード中", healthchecking: "チェック中", installed: "インストール済み", installationfailed: "インストール失敗", preparationfailed: "準備に失敗", healthcheckfailed: "チェックで失敗", notapplicablebecauseanotherupdateisinprogress: "別の更新中のため対象外" };
+const stateName = v => STATE_NAMES[low(v)] || v;
+function currentRun() {
+  const task = get(get(server, "tasks"), "update"), info = get(get(get(server, "tasks"), "run"), "result");
+  const started = arr(get(server, "records")).filter(r => s(r, "type") === "update" && get(r, "ok")).pop();
+  const list = arr(get(info, "updates"));
+  const u = list.find(x => RUNNING.test(s(x, "state"))) || list.find(x => started && s(x, "version") === s(started, "what")) || updates().find(x => RUNNING.test(s(x, "state"))) || list.find(x => /^installationfailed$/i.test(s(x, "state"))) || updates().find(x => /^installationfailed$/i.test(s(x, "state")));
+  const state = s(u, "state"), age = started ? Date.now() - Date.parse(s(started, "atUtc")) : Infinity;
+  const fresh = started && Date.parse(s(info, "atUtc")) > Date.parse(s(started, "atUtc")) + 120000;
+  let phase = "idle";
+  if (get(task, "running")) phase = "starting";
+  else if (RUNNING.test(state)) phase = "running";
+  else if (age < 600000 && !fresh && !/^installed$/i.test(state) && (!/failed/i.test(state) || s(started, "id") === "resume")) phase = "starting";
+  else if (/failed/i.test(state)) phase = "failed";
+  else if (/^installed$/i.test(state) && age < 86400000) phase = "done";
+  else if (started && s(started, "id") === "prepare" && /^readytoinstall$/i.test(state) && age < 86400000) phase = "prepared";
+  return { phase, update: u, started, info, task };
+}
+function failedHelp(p, run) {
+  const u = run.update, errors = arr(get(u, "steps")).filter(x => s(x, "error"));
+  add(p, "p", "lead", "次の順で対応してください。");
+  const ol = add(p, "ol");
+  ["エラーの内容を確認する（下の表示と、一番下の「更新の進み具合」）", "原因に対処する（ノードの電源や接続、ディスクの状態など。「① 事前チェック」で確認できます）", "再実行する。同じ工程で 2 回止まる場合は、ログを集めて Microsoft サポートへ問い合わせる"].forEach(x => add(ol, "li", "", x));
+  if (errors.length) add(p, "div", "banner", errors[errors.length - 1].name + ": " + s(errors[errors.length - 1], "error").slice(0, 600));
+  const r = add(p, "div", "row");
+  if (/^installationfailed$/i.test(s(u, "state"))) {
+    const why = updateBlockers("resume", u), b = iconButton(r, "redo", "中断したところから再実行", "primary", () => updateDialog("resume", u)); b.disabled = !!why.length;
+    if (why.length) add(r, "span", "muted", why.join("、"));
+  } else if (/^(preparationfailed|downloadfailed)$/i.test(s(u, "state"))) {
+    const why = updateBlockers("prepare", u), b = iconButton(r, "redo", "準備を再実行", "primary", () => updateDialog("prepare", u)); b.disabled = !!why.length;
+    if (why.length) add(r, "span", "muted", why.join("、"));
+  }
+  iconButton(r, "export", "チェック内容のエクスポート", "", exportDialog);
+}
+function stepTree(u) {
+  const steps = arr(get(u, "steps")).map(x => ({ depth: Number(get(x, "depth")), name: s(x, "name"), status: s(x, "status"), error: s(x, "error"), children: [] }));
+  const roots = [], stack = [];
+  steps.forEach(x => { while (stack.length && stack[stack.length - 1].depth >= x.depth) stack.pop(); (stack.length ? stack[stack.length - 1].children : roots).push(x); stack.push(x); });
+  const path = [];
+  for (let level = roots; level.length;) { const now = level.find(x => /inprogress|error|fail/i.test(x.status)); if (!now) break; path.push(now); level = now.children; }
+  // the first level with enough steps gives a meaningful "n of m"
+  const main = path.find(x => x.children.length >= 4);
+  return { steps, roots, path, main: main ? main.children : roots };
+}
+const stepState = st => /success/i.test(st) ? ["完了", "good"] : /inprogress/i.test(st) ? ["実行中", "warn"] : /error|fail/i.test(st) ? ["エラー", "bad"] : /skip/i.test(st) ? ["対象外", "info"] : ["これから", "info"];
+function runPanel() {
+  const run = currentRun(), u = run.update, version = s(u, "version") || s(run.started, "what") || s(get(run.task, "args"), "version");
+  const p = panel("更新作業の状況");
+  const headline = { idle: ["更新は実行していません", "info"], starting: ["開始しています", "warn"], running: [s(u, "state") === "Installing" ? "インストール中です" : stateName(s(u, "state")) + "です", "warn"], prepared: ["準備が完了しました", "good"], done: ["更新が完了しました", "good"], failed: ["更新が失敗しました", "bad"] }[run.phase];
+  const line = add(p, "div", "verdict"); pill(line, headline[0], headline[1]); if (run.phase !== "idle" && version) add(line, "b", "", "バージョン " + version);
+  if (get(run.task, "error")) add(p, "div", "banner", "実行できませんでした: " + s(run.task, "error"));
+  if (run.phase === "idle") { add(p, "p", "", "下の一覧から、準備またはインストールを始められます。"); return run; }
+  if (run.phase === "starting" || run.phase === "running") add(p, "p", "lead", "操作は不要です。ボタンをもう一度押さないでください。この画面は自動で更新します。");
+  if (run.phase === "done") add(p, "p", "lead", "「① 事前チェック」で情報を読み直し、クラスターの状態を確認してください。");
+  if (run.phase === "prepared") add(p, "p", "lead", "下の一覧の「インストール」に進めます。");
+  if (run.phase === "failed") failedHelp(p, run);
+  const startUtc = RUNNING.test(s(u, "state")) ? s(u, "startUtc") || s(run.started, "atUtc") : s(run.started, "atUtc");
+  if (startUtc) add(p, "p", "", "開始: " + when(startUtc) + (["starting", "running"].includes(run.phase) ? "（" + Math.max(0, Math.round((Date.now() - Date.parse(startUtc)) / 60000)) + " 分経過）" : ""));
+  const tree = stepTree(u);
+  if (!tree.steps.length) { if (run.phase === "starting" || run.phase === "running") add(p, "div", "banner", "工程の一覧を読み取っています（30 秒ほどかかります）..."); return run; }
+  if (tree.path.length) add(p, "p", "lead", (run.phase === "failed" ? "止まった工程: " : "いまの工程: ") + tree.path.map(x => x.name).join(" → "));
+  const done = tree.main.filter(x => /success|skip/i.test(x.status)).length;
+  const m = add(p, "div", "meter big"), bar = add(m, "i"); bar.style.width = (run.phase === "done" ? 100 : Math.round(done / tree.main.length * 100)) + "%";
+  add(p, "p", "muted", "主な工程 " + tree.main.length + " のうち " + done + " が完了（工程ごとの所要時間は大きく違うため、残り時間の目安ではありません）。" + (s(run.info, "atUtc") ? "取得: " + when(s(run.info, "atUtc")) : ""));
+  const error = get(get(get(server, "tasks"), "run"), "error"); if (error) add(p, "div", "banner", "最新の状況を取得できません（ノードの再起動中は一時的に起こります）。表示は前回の取得分です。");
+  return run;
+}
+// From "Update OS" through the SBE update, VMs may move and storage redundancy may drop. Judged from the step names, not an official classification.
+const ZONE_FROM = /^Update OS$/i, ZONE_TO = /^Update the Solution Builder Extension/i;
+function zoneOf(list) {
+  const from = list.findIndex(x => ZONE_FROM.test(x.name));
+  if (from < 0) return null;
+  let to = from; list.forEach((x, i) => { if (i > from && ZONE_TO.test(x.name)) to = i; });
+  return { from, to };
+}
+function impactSteps(roots) {
+  const out = [];
+  const walk = list => { const z = zoneOf(list); list.forEach((x, i) => z && i >= z.from && i <= z.to ? out.push(x) : walk(x.children)); };
+  walk(roots); return out;
+}
+function impactPhase(roots) {
+  const list = impactSteps(roots);
+  if (!list.length) return "unknown";
+  if (list.some(x => /inprogress|error|fail/i.test(x.status))) return "now";
+  if (list.every(x => /success|skip/i.test(x.status))) return "after";
+  return list.some(x => /success/i.test(x.status)) ? "between" : "before";
+}
+function impactPanel(run) {
+  if (!["starting", "running", "failed"].includes(run.phase)) return;
+  const live = get(get(get(server, "tasks"), "live"), "result"), phase = impactPhase(stepTree(run.update).roots);
+  const nodes = arr(get(live, "nodes")), disks = arr(get(live, "vdisks")), jobs = arr(get(live, "jobs")).filter(j => /repair|regenerat|resync|rebuild/i.test(s(j, "name")));
+  const vms = arr(get(live, "groups")).filter(g => /virtualmachine/i.test(s(g, "type")));
+  const away = nodes.filter(n => !/^up$/i.test(s(n, "state")) || /inprogress/i.test(s(n, "drain")));
+  const moves = vms.filter(g => vmState(g, live, true).moving);
+  const weak = disks.filter(v => !/^healthy$/i.test(s(v, "health")));
+  const p = panel("業務への影響");
+  add(p, "p", "lead", { unknown: "影響の可能性がある工程は、まだ読み取れていません。", before: "これから、影響の可能性がある工程があります。まだ始まっていません。", now: "いま、影響の可能性がある工程を実行しています。", between: "影響の可能性がある工程の途中です。まだ残りがあります。", after: "影響の可能性がある工程は終わりました。ストレージの最適化などは、続くことがあります。" }[phase]);
+  if (get(get(get(server, "tasks"), "live"), "error")) add(p, "div", "banner", "最新の状態を取得できていません。下の表示は前回の取得分です。");
+  add(p, "div", "banner", "表示にはタイムラグがあります。状態は約 20 秒ごとの取得で、取得にも時間がかかります。短時間の移動は表示されないことがあります。最新の状態は、クラスターの管理ツールでも確認してください。");
+  const grid = add(p, "div", "impact");
+  const card = (name, title, on, label, cls) => { const d = add(grid, "div", on ? "on" : ""), h = add(d, "div", "title"); h.append(icon(name, 30, "var(--cp-accent)")); add(h, "span", "", title); pill(h, label, cls); return d; };
+  const vm = card("vm", "仮想マシンの移動（ドレインとライブ マイグレーション）", live && (away.length || moves.length), !live ? "確認中" : moves.length ? "ライブ マイグレーション中" : away.length ? "移動が発生中" : "いまは移動なし", !live ? "info" : away.length || moves.length ? "warn" : "good");
+  if (moves.length > 8) add(vm, "p", "", "移動中の仮想マシン: " + moves.length + " 台（下は 8 台まで）");
+  moves.slice(0, 8).forEach(g => { const state = vmState(g, live, true); add(vm, "p", "", vmLabel(s(g, "name")) + ": " + state.text + (state.detail ? "（" + state.detail + "）" : "")); });
+  away.slice(0, 6).forEach(n => add(vm, "p", "", s(n, "name") + ": " + (/down/i.test(s(n, "state")) ? "停止中（再起動など）" : /inprogress/i.test(s(n, "drain")) ? "仮想マシンを移動中" : "移動済み。作業中")));
+  if (away.length > 6) add(vm, "p", "", "ほか " + (away.length - 6) + " 台のノードが作業中または停止中です。");
+  const perNode = nodes.map(n => ({ name: s(n, "name"), count: vms.filter(g => low(get(g, "owner")) === low(s(n, "name")) && /^online$/i.test(s(g, "state"))).length }));
+  if (live) add(vm, "p", "", "稼働中の仮想マシン: " + (perNode.length > 6 ? "合計 " + perNode.reduce((a, n) => a + n.count, 0) + " 台（" + perNode.length + " ノード、1 ノードあたり " + Math.min(...perNode.map(n => n.count)) + "～" + Math.max(...perNode.map(n => n.count)) + " 台）" : perNode.map(n => n.name + " に " + n.count + " 台").join("、") || "-"));
+  add(vm, "p", "muted", "ノードを再起動する前に、そのノードの仮想マシンを別のノードへ移します。移動先のメモリが足りないと、移動できないことがあります。");
+  const storageOn = live && (weak.length || jobs.length);
+  const st = card("disk", "ストレージ（データの冗長性）", storageOn, !live ? "確認中" : weak.length ? "冗長性が低下中" : jobs.length ? "再同期中" : "いまは正常", !live ? "info" : storageOn ? "warn" : "good");
+  if (weak.length) add(st, "p", "", "正常でない仮想ディスク " + weak.length + " / " + disks.length + " 個: " + weak.map(v => s(v, "name") + "（" + s(v, "op") + "）").join("、"));
+  jobs.forEach(j => add(st, "p", "", "再同期・修復: " + s(j, "name") + " " + s(j, "percent") + "%"));
+  add(st, "p", "muted", "ノードの再起動中は、データのコピーが一部使えなくなります。仮想ディスクは通常使えますが、冗長性が下がります。再同期が終わるまで、ほかのノードやディスクを止めないでください。");
+  if (live) add(p, "p", "muted", "現在の状態の取得: " + when(s(live, "atUtc")) + "。影響の可能性がある範囲（OS の更新から SBE の更新まで）は、工程の名前からの判断です。");
+}
+let stepsTop = null; // null: follow the running step; a number: where the user scrolled to
+function stepsPanel(run) {
+  const tree = stepTree(run.update);
+  if (run.phase === "idle" || !tree.steps.length) return;
+  const p = panel("更新の進み具合", "上から順に実行します。実行中とエラーの工程は、中の手順も表示します。枠の中をスクロールできます。");
+  const tools = add(p, "div", "row end"), d = add(p, "div", "stepbox");
+  d.tabIndex = 0; d.setAttribute("aria-label", "更新の工程の一覧");
+  const draw = (list, parent, base) => {
+    const z = zoneOf(list); let zone = null, level = base;
+    list.forEach((x, i) => {
+      if (z && i === z.from) { zone = add(parent, "div", "zone"); zone.style.marginLeft = (x.depth - 1 - base) * 22 + "px"; level = x.depth - 1; add(zone, "b", "", "影響の可能性あり: 仮想マシンの移動、ストレージの冗長性低下"); }
+      const box = zone || parent, offset = zone ? level : base;
+      const line = add(box, "div"); line.style.marginLeft = (x.depth - 1 - offset) * 22 + "px";
+      const [label, cls] = stepState(x.status); pill(line, label, cls); add(line, "span", "", " " + x.name); if (/^Complete hardware update via SBE/i.test(x.name)) add(line, "div", "muted", "ハードウェア ベンダーの更新を含む場合は、ノードを再起動することがあります。"); if (x.error) add(line, "div", "bad", x.error); if (/inprogress|error|fail/i.test(x.status)) line.dataset.now = "1";
+      draw(x.children, box, offset);
+      if (z && i === z.to) zone = null;
+    });
+  };
+  draw(tree.roots, d, 0);
+  const now = [...d.querySelectorAll("[data-now]")].pop();
+  const current = () => now ? Math.max(0, Math.min(d.scrollHeight - d.clientHeight, now.getBoundingClientRect().top - d.getBoundingClientRect().top + d.scrollTop - d.clientHeight / 2)) : 0;
+  let placed = stepsTop === null ? current() : stepsTop;
+  d.scrollTop = placed; placed = d.scrollTop;
+  d.addEventListener("scroll", () => { if (Math.abs(d.scrollTop - placed) > 4) { stepsTop = d.scrollTop; placed = d.scrollTop; } });
+  if (now) button(tools, "いまの工程を表示", "small", () => { stepsTop = null; placed = current(); d.scrollTop = placed; placed = d.scrollTop; });
+}
+function updatePage() {
+  const run = runPanel(), busy = run.phase === "starting" || run.phase === "running";
+  impactPanel(run);
+  const list = panel("更新の一覧", busy ? "更新作業中のため、開始ボタンは使えません。" : "操作の直前に、サーバーがノードの今の状態をもう一度確認します。");
+  if (!updates().length) { add(list, "p", "muted", "更新はありません。"); }
+  else {
+    const t = table(list, ["更新", "バージョン", "状態", "チェック", "操作"]);
+    updates().forEach(u => {
+      const mine = run.update && s(run.update, "version") === s(u, "version");
+      const state = mine ? s(run.update, "state") : s(u, "state");
+      const tr = add(t, "tr"); add(tr, "td", "", s(u, "displayName")); add(tr, "td", "", s(u, "version"));
+      pill(add(tr, "td"), stateName(state), /^installed$|readytoinstall/i.test(state) ? "good" : /fail/i.test(state) ? "bad" : RUNNING.test(state) ? "warn" : "info");
+      add(tr, "td", "", s(u, "healthState") + (get(u, "healthCheckDate") && new Date(Date.parse(s(u, "healthCheckDate"))).getFullYear() > 2000 ? "（" + when(s(u, "healthCheckDate")) + "）" : ""));
+      const ops = add(tr, "td");
+      if (!busy && !DONE_STATES.includes(low(state))) {
+        const r = add(ops, "div", "row");
+        if (!/^installationfailed$/i.test(state)) [["prepare", "準備"], ["install", "インストール"]].forEach(([kind, label]) => { const why = updateBlockers(kind, u); const b = button(r, label, kind === "install" ? "small primary" : "small", () => updateDialog(kind, u)); b.disabled = !!why.length; b.title = why.join("、"); });
+        if (/^installationfailed$/i.test(state)) add(ops, "div", "muted", "失敗した更新です。上の「中断したところから再実行」を使ってください。");
+        else { const why = updateBlockers("install", u); if (why.length) add(ops, "div", "muted", "インストール不可: " + why.join("、")); }
+      } else if (busy && mine) add(ops, "span", "", "作業中");
+    });
+  }
+  liveView();
+  stepsPanel(run);
+}
+// Arc resource bridge VM: a long generated name containing "control-plan" that is not an AKS cluster VM
+const vmLabel = name => name.length >= 50 && /control-plan/i.test(name) && !/aks/i.test(name) ? "リソースブリッジ" : name;
+// ClusterPerformanceHistory, Infrastructure, UserStorage (by number), then everything else A-Z
+const diskRank = name => /^clusterperformance/i.test(name) ? 0 : /^infrastructure_/i.test(name) ? 1 : /^userstorage_/i.test(name) ? 2 : 3;
+const diskOrder = (a, b) => diskRank(a) - diskRank(b) || a.localeCompare(b, "en", { numeric: true, sensitivity: "base" });
+// Where the storage is in the "node leaves and comes back" cycle.
+const recoveryStage = (nodes, disks, jobs) => nodes.some(n => !/^up$/i.test(s(n, "state"))) ? 1 : jobs.some(j => /repair|regenerat|resync|rebuild/i.test(s(j, "name"))) || disks.some(v => !/^healthy$/i.test(s(v, "health"))) ? 2 : 3;
+const JOB_KINDS = [[/repair|resync/i, "再同期（停止していた間の差分を反映）"], [/regenerat|rebuild/i, "データの作り直し（冗長性の回復）"], [/rebalance|optimize/i, "配置の最適化（ディスク間の均等化）"]];
+const JOB_STATES = { running: "実行中", suspended: "待機中（対象のノードやディスクが戻るまで停止）", new: "開始待ち", queued: "開始待ち", starting: "開始中", shuttingdown: "終了処理中", exception: "エラー", killed: "中止" };
+function storageRecovery(parent, nodes, disks, jobs) {
+  add(parent, "div", "title", "ストレージの復旧（ノード復帰後の再同期）");
+  const stage = recoveryStage(nodes, disks, jobs), bar = add(parent, "div", "row");
+  [["① ノード停止・メンテナンス中"], ["② 再同期中（冗長性を回復中）"], ["③ 正常（再同期の必要なし・完了）"]].forEach(([label], i) => { const on = stage === i + 1; const p = pill(bar, (on ? "● " : "") + label, on ? (stage === 3 ? "good" : "warn") : "info"); if (on) p.setAttribute("aria-current", "step"); });
+  add(parent, "p", "", { 1: "停止中またはメンテナンス中のノードがあります。そのノードの分は書き込みが後回しになるため、ジョブは「待機中」になることがあります。", 2: "ノードはすべて戻り、ストレージを復旧しています。③ になるまで、次のノードやディスクを止めないでください。", 3: "仮想ディスクはすべて正常で、実行中の再同期はありません。" }[stage]);
+  if (jobs.length) {
+    const t = table(parent, ["ジョブ（対象）", "内容", "状態", "進み具合"]);
+    jobs.forEach(j => {
+      const name = s(j, "name"), kind = JOB_KINDS.find(([re]) => re.test(name)), tr = add(t, "tr");
+      add(tr, "td", "", name); add(tr, "td", "", kind ? kind[1] : "その他のストレージ処理"); add(tr, "td", "", JOB_STATES[low(get(j, "state"))] || s(j, "state"));
+      const td = add(tr, "td"), m = add(td, "div", "meter"), i = add(m, "i"); i.style.width = Math.min(100, Number(get(j, "percent")) || 0) + "%"; add(td, "span", "muted", s(j, "percent") + "%");
+    });
+  } else add(parent, "p", "muted", stage === 3 ? "ジョブの一覧は、再同期などの実行中だけ表示します。今は表示するジョブがありません。" : "実行中のジョブは、まだ見えていません。開始前か、次の取得で表示されます。");
+  add(parent, "p", "muted", "ジョブ一覧には、完了していないストレージ処理が出ます（名前・内容・状態・進み具合 %）。短時間で終わる再同期は、取得の間に完了して表示されないことがあります。内容の説明は、ジョブ名からの判定です。");
+}
+// VM moves between nodes: live state from Hyper-V, plus "moved" noted by comparing owners between two refreshes (short moves finish in between).
+let owners = new Map(), moved = new Map(), ownersAt = "", selectedNode = "";
+function trackMoves(live) {
+  if (s(live, "atUtc") === ownersAt) return;
+  ownersAt = s(live, "atUtc");
+  arr(get(live, "groups")).filter(g => /virtualmachine/i.test(s(g, "type"))).forEach(g => {
+    const name = s(g, "name"), owner = s(g, "owner"), before = owners.get(name);
+    if (before && owner && before !== owner) moved.set(name, { from: before, to: owner, at: Date.now() });
+    owners.set(name, owner);
+  });
+}
+function vmState(g, live, updating) {
+  const state = s(g, "state"), name = s(g, "name"), job = arr(get(live, "migrations")).find(m => low(get(m, "vm")) === low(name));
+  if (job) return { text: "移動中（ライブ マイグレーション）", detail: s(job, "from") + " → " + s(job, "to").split(".")[0] + (Number(get(job, "percent")) ? " " + s(job, "percent") + "%" : ""), cls: "warn", moving: true };
+  if (/^pending$/i.test(state)) {
+    const nodesBusy = arr(get(live, "nodes")).some(n => !/^up$/i.test(s(n, "state")) || /inprogress/i.test(s(n, "drain")));
+    return nodesBusy || updating ? { text: "移動中（ライブ マイグレーション）", detail: "ノードの退避・復帰に伴う移動とみられます", cls: "warn", moving: true } : { text: "切り替え中（Pending）", detail: "", cls: "warn", moving: false };
+  }
+  const m = moved.get(name);
+  return { text: { online: "実行中", offline: "停止", failed: "失敗", partialonline: "一部のみ実行中" }[low(state)] || state, detail: m && Date.now() - m.at < 600000 ? "移動済み: " + m.from + " → " + m.to + "（" + new Date(m.at).toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" }) + " ごろ）" : "", cls: /^online$/i.test(state) ? "good" : /offline|partial/i.test(state) ? "warn" : "bad", moving: false };
+}
+function liveView() {
+  const task = get(get(server, "tasks"), "live"), live = get(task, "result");
+  const p = panel("クラスターの現在の状況", live ? when(s(live, "atUtc")) + " 時点（" + s(live, "from") + " から取得）。この画面を開いている間は約 20 秒ごとに更新します（表示にはタイムラグがあります）。" : "取得中です（30 秒ほどかかります）...");
+  if (get(task, "error")) add(p, "div", "banner", "取得できませんでした。ノードの再起動中は一時的に失敗します: " + s(task, "error"));
+  if (!live) return;
+  const nodes = arr(get(live, "nodes")), groups = arr(get(live, "groups")), disks = arr(get(live, "vdisks")), jobs = arr(get(live, "jobs")), csv = arr(get(live, "csv"));
+  const updating = ["starting", "running"].includes(currentRun().phase);
+  const isWorking = n => /paused/i.test(s(n, "state")) || /inprogress|completed/i.test(s(n, "drain"));
+  const workLabel = updating ? "更新作業中" : "メンテナンス中";
+  const tone = (v, good, warn) => good.test(v) ? "good" : warn.test(v) ? "warn" : "bad";
+  const isVm = g => /virtualmachine/i.test(s(g, "type"));
+  const up = nodes.filter(n => /^up$/i.test(s(n, "state"))).length, allVms = groups.filter(isVm), online = allVms.filter(g => /^online$/i.test(s(g, "state"))).length;
+  trackMoves(live);
+  const moving = allVms.filter(g => vmState(g, live, updating).moving).length;
+  const healthy = disks.filter(v => /^healthy$/i.test(s(v, "health"))).length, working = nodes.filter(isWorking).map(n => s(n, "name"));
+
+  const stats = add(p, "div", "stats");
+  const stat = (name, label, value, cls) => { const d = add(stats, "div", "stat"); d.append(icon(name, 40, "var(--cp-accent)")); const x = add(d, "div"); add(x, "span", "", label); add(x, "b", cls, value); };
+  stat("server", "動作中のノード", up + " / " + nodes.length, up === nodes.length ? "good" : "warn");
+  stat("vm", "実行中の仮想マシン", online + " / " + allVms.length + (moving ? "（移動中 " + moving + "）" : ""), online === allVms.length ? "good" : "warn");
+  stat("disk", "正常な仮想ディスク", healthy + " / " + disks.length, healthy === disks.length ? "good" : "warn");
+  stat("wrench", workLabel + "のノード", shortList(working, 3) || "なし", working.length ? "warn" : "good");
+
+  const cluster = add(p, "div", "cluster"), title = add(cluster, "div", "title");
+  title.append(icon("cluster", 34, "var(--cp-accent)")); add(title, "span", "", "Azure Local クラスター全体（" + nodes.length + " ノード）");
+  const many = nodes.length > 4, sorted = nodes.slice().sort((a, b) => verOrder(s(a, "name"), s(b, "name")));
+  const badDisks = name => Number(get(arr(get(live, "physical")).find(x => low(get(x, "node")) === low(name)), "unhealthy")) || 0;
+  const needsLook = n => isWorking(n) || /down/i.test(s(n, "state")) || badDisks(s(n, "name")) > 0 || groups.some(g => isVm(g) && low(get(g, "owner")) === low(s(n, "name")) && (vmState(g, live, updating).moving || /failed/i.test(s(g, "state"))));
+  let shown = sorted;
+  if (many) {
+    add(cluster, "p", "muted", "ノードを選ぶと詳細を表示します。作業中や異常のあるノードは、自動で詳細を表示します。");
+    const overview = add(cluster, "div", "overview scroll");
+    sorted.forEach(n => {
+      const name = s(n, "name"), down = /down/i.test(s(n, "state")), vms = groups.filter(g => isVm(g) && low(get(g, "owner")) === low(name)), moving = vms.filter(g => vmState(g, live, updating).moving).length, disks = badDisks(name);
+      const b = button(overview, "", down ? "bad-b" : needsLook(n) ? "warn-b" : "", () => { selectedNode = selectedNode === name ? "" : name; render(); });
+      b.setAttribute("aria-pressed", String(selectedNode === name));
+      b.append(icon("server", 26, down ? "var(--cp-danger)" : isWorking(n) ? "var(--cp-link)" : "var(--cp-success)"));
+      const x = add(b, "span"); add(x, "b", "", name); add(x, "span", "", (down ? "停止" : isWorking(n) ? workLabel : /^up$/i.test(s(n, "state")) ? "正常稼働" : s(n, "state")) + " ・ VM " + vms.length + (moving ? "（移動中 " + moving + "）" : "") + (disks ? " ・ ディスク異常 " + disks : ""));
+    });
+    const attention = sorted.filter(needsLook);
+    shown = sorted.filter(n => s(n, "name") === selectedNode).concat(attention.filter(n => s(n, "name") !== selectedNode).slice(0, 4));
+    if (attention.length > 4) add(cluster, "p", "muted", "対応中や異常のノードが " + attention.length + " 台あります。詳細は 4 台まで表示し、ほかは上の一覧から選んでください。");
+  }
+  const grid = add(cluster, "div", "nodes");
+  shown.forEach(n => {
+    const name = s(n, "name"), state = s(n, "state"), drain = s(n, "drain"), busy = isWorking(n), down = /down/i.test(state);
+    const card = add(grid, "div", "node" + (down ? " down" : busy ? " working" : ""));
+    const head = add(card, "div", "title");
+    head.append(icon("server", 40, down ? "var(--cp-danger)" : busy ? "var(--cp-link)" : "var(--cp-success)")); add(head, "span", "", name);
+    pill(head, state, tone(state, /^up$/i, /paused/i));
+    if (busy) pill(head, workLabel + "（役割を退避）", "warn").prepend(icon("wrench", 16));
+    if (drain && !/notinitiated/i.test(drain)) add(card, "div", "muted", "退避の状態: " + drain);
+    const mine = groups.filter(g => low(get(g, "owner")) === low(name)), vms = mine.filter(isVm);
+    add(card, "h3", "", "仮想マシン " + vms.length + " 台");
+    const tiles = add(card, "div", "tiles");
+    vms.forEach(g => { const state = vmState(g, live, updating), cls = state.cls; const tile = add(tiles, "div", "tile" + (cls === "good" ? "" : " " + cls + "-b")); tile.append(icon("vm", 28)); const x = add(tile, "div"); add(x, "div", "", vmLabel(s(g, "name"))); add(x, "b", cls, state.text); if (state.detail) add(x, "div", "muted", state.detail); tile.title = s(g, "name"); });
+    if (!vms.length) add(card, "p", "muted", busy ? "仮想マシンはほかのノードへ移動しています。" : "このノードで動く仮想マシンはありません。");
+    const disk = arr(get(live, "physical")).find(x => low(get(x, "node")) === low(name));
+    if (disk) {
+      const total = Number(get(disk, "total")) || 0, bad = Number(get(disk, "unhealthy")) || 0;
+      add(card, "h3", "", "物理ディスク " + total + " 台" + (bad ? "（異常 " + bad + "）" : "（すべて正常）"));
+      const row = add(card, "div", "disks"); for (let i = 0; i < Math.min(total, 24); i++) row.append(icon("disk", 26, i < bad ? "var(--cp-danger)" : "var(--cp-success)"));
+    }
+    const others = mine.filter(g => !isVm(g));
+    const d = add(card, "details"); add(d, "summary", "", "その他の役割 " + others.length); const ul = add(d, "ul"); others.forEach(g => add(ul, "li", "", s(g, "name") + "（" + s(g, "state") + "）"));
+  });
+
+  const store = add(cluster, "div", "storage"), sh = add(store, "div", "title");
+  sh.append(icon("disk", 34, "var(--cp-accent)")); add(sh, "span", "", "共有ストレージ（各ノードのディスクをまとめて使用）");
+  const vt = add(store, "div", "tiles vdisks");
+  [...disks].sort((a, b) => diskOrder(s(a, "name"), s(b, "name"))).forEach(v => { const cls = tone(s(v, "health"), /^healthy$/i, /warning/i), c = csv.find(x => s(x, "name").includes("(" + s(v, "name") + ")")); const tile = add(vt, "div", "tile" + (cls === "good" ? "" : " " + cls + "-b")); const head = add(tile, "div", "name"); head.append(icon("disk", 24)); add(head, "span", "", s(v, "name")); tile.title = s(v, "name"); add(tile, "b", cls, s(v, "health") + " / " + s(v, "op")); if (c) add(tile, "div", "muted", "担当: " + s(c, "owner")); });
+  storageRecovery(store, nodes, disks, jobs);
+  arr(get(live, "errors")).forEach(e => add(p, "div", "banner", String(e)));
+}
+function requestLive() {
+  if (page !== "update" || document.hidden || Date.now() - lastLive < 20000 || get(get(get(server, "tasks"), "live"), "running")) return;
+  lastLive = Date.now(); post("/api/task", { task: "live" });
+}
+let lastProgress = 0, wasRunning = false, lastRun = 0, wasUpdating = false;
+function requestRun() {
+  const phase = currentRun().phase, updating = phase === "starting" || phase === "running";
+  if (wasUpdating && !updating) reload();
+  wasUpdating = updating;
+  if (page !== "update" || document.hidden || get(get(get(server, "tasks"), "run"), "running") || Date.now() - lastRun < (updating ? 15000 : 60000)) return;
+  lastRun = Date.now(); post("/api/task", { task: "run" });
+}
+function requestProgress() {
+  const task = get(get(server, "tasks"), "progress");
+  if (wasRunning && get(progress(), "running") === false && !get(server, "collecting")) { wasRunning = false; reload(); }
+  if (get(progress(), "running")) wasRunning = true;
+  if (page !== "check" || isUpdating() || document.hidden || get(task, "running") || Date.now() - lastProgress < (checking() ? 15000 : 60000)) return;
+  lastProgress = Date.now(); post("/api/task", { task: "progress" });
+}
+
+/* ---------- page: summary ---------- */
+function frequentFailures() {
+  const groups = new Map();
+  arr(get(data, "failureHistory")).forEach(h => {
+    const target = s(h, "target"), url = /^https?:/i.test(target), key = url ? "接続: " + target : s(h, "title") + (target ? " / " + target : "");
+    const g = groups.get(key) || { item: key, slots: new Set(), last: "", severity: 1, pretest: 0 };
+    const at = s(h, "atUtc"); g.slots.add(at.slice(0, 15)); if (at > g.last) g.last = at; g.severity = Math.max(g.severity, sevRank(h)); if (s(h, "origin") === "pretest") g.pretest++;
+    groups.set(key, g);
+  });
+  return [...groups.values()].map(g => ({ item: g.item, times: g.slots.size, last: g.last, severity: SEV[g.severity] })).sort((a, b) => b.times - a.times || b.last.localeCompare(a.last));
+}
+function stepFailures() {
+  const out = [];
+  const walk = (step, update, trail) => { if (!step) return; const name = [...trail, s(step, "name")].filter(Boolean); if (s(step, "errorMessage")) out.push({ update, step: name.slice(-2).join(" > "), error: s(step, "errorMessage").slice(0, 300) }); arr(get(step, "steps")).forEach(c => walk(c, update, name)); };
+  updates().forEach(u => arr(get(u, "runs")).forEach(r => walk(get(r, "progress"), s(u, "version"), [])));
+  return out.slice(0, 50);
+}
+function summaryPage() {
+  const top = panel("不具合が多い箇所", "公式チェックの記録（過去 14 日分を読み取り、90 日保持）を、失敗した時間帯の数で並べます。");
+  const r = add(top, "div", "row"); iconButton(r, "export", "チェック内容のエクスポート", "", exportDialog); r.classList.add("end");
+  const freq = frequentFailures();
+  if (!freq.length) add(top, "p", "muted", "失敗の記録はありません。");
+  else { const t = table(top, ["箇所", "回数", "重要度", "最後の失敗"]); freq.slice(0, 25).forEach(f => { const tr = add(t, "tr"); add(tr, "td", "", f.item); add(tr, "td", "", String(f.times)); add(tr, "td", "", f.severity); add(tr, "td", "", when(f.last)); }); if (freq.length > 25) add(top, "p", "muted", "ほか " + (freq.length - 25) + " 件（報告ファイルには上位 40 件）"); }
+  const sf = panel("更新の手順で出たエラー");
+  const fails = stepFailures();
+  if (!fails.length) add(sf, "p", "muted", "実行履歴にエラーのある手順はありません。");
+  else { const t = table(sf, ["更新", "手順", "エラー"]); fails.forEach(f => { const tr = add(t, "tr"); add(tr, "td", "", f.update); add(tr, "td", "", f.step); add(tr, "td", "", f.error); }); }
+  const runs = panel("チェックの実行と所要時間");
+  const t = table(runs, ["開始", "種類", "結果", "所要(分)"]);
+  arr(get(data, "runHistory")).forEach(x => { const tr = add(t, "tr"); add(tr, "td", "", when(s(x, "startUtc"))); add(tr, "td", "", /system/i.test(s(x, "name")) ? "日次チェック" : "更新前チェック"); add(tr, "td", "", s(x, "status")); add(tr, "td", "", s(x, "minutes")); });
+  const rec = panel("このツールでの操作と確認の記録");
+  const records = arr(get(server, "records")).slice().reverse();
+  if (!records.length) add(rec, "p", "muted", "記録はありません。");
+  else { const t2 = table(rec, ["日時", "種類", "対象", "結果・メモ"]); records.slice(0, 40).forEach(x => { const tr = add(t2, "tr"); add(tr, "td", "", when(s(x, "atUtc"))); add(tr, "td", "", { recheck: "再確認", ack: "確認済み", update: "更新操作", override: "テスト用の書き換え", extension: "Extension の操作" }[s(x, "type")] || s(x, "type")); add(tr, "td", "", s(x, "what") + (s(x, "type") === "update" ? "（" + s(x, "id") + "）" : "")); add(tr, "td", "", (["ack", "override"].includes(s(x, "type")) ? "" : get(x, "ok") ? "OK " : "NG ") + (s(x, "type") === "extension" ? plainResult(s(x, "detail")) : s(x, "detail"))); }); }
+}
+
+/* ---------- page: extensions ---------- */
+const az = () => get(server, "azure");
+const verOrder = (a, b) => String(a).localeCompare(String(b), "en", { numeric: true });
+// Long node lists are shortened so that large clusters do not stretch the page.
+const shortList = (names, max = 4) => names.length <= max ? names.join("、") : names.slice(0, max).join("、") + " ほか " + (names.length - max) + " 台";
+const counted = values => [...values.reduce((m, v) => m.set(v, (m.get(v) || 0) + 1), new Map())];
+const EXT_BUSY = /^(creating|updating|deleting)$/i;
+// Versions are raised by the solution update. Updating extensions one by one is not supported,
+// so this page only shows them and repairs errors.
+function judgeExtension(x, machines) {
+  const nodes = arr(get(x, "nodes")), latest = s(x, "latest"), versions = [...new Set(nodes.map(n => s(n, "version")))];
+  const kind = s(x, "kind"), current = versions.slice().sort(verOrder).pop() || "";
+  const failed = nodes.filter(n => /^failed$/i.test(s(n, "state"))), busy = nodes.filter(n => EXT_BUSY.test(s(n, "state")));
+  const missing = machines.filter(m => !nodes.some(n => low(get(n, "machine")) === low(m)));
+  const newer = !!latest && nodes.some(n => verOrder(s(n, "version"), latest) < 0);
+  const r = { nodes, versions, current, latest, newer, failed, busy, missing, kind, auto: nodes.some(n => get(n, "auto") === true) };
+  if (busy.length) return { ...r, state: "busy", label: "処理中", cls: "warn", action: "", advice: "完了するまで待ってください。" };
+  if (failed.length) return { ...r, state: "repair", label: "エラー", cls: "bad", action: kind === "user" ? "reinstall" : "reapply", targets: failed.map(n => s(n, "machine")), advice: "" };
+  if (missing.length) return { ...r, state: "repair", label: "未インストールのノードあり", cls: "bad", action: "install", targets: missing, advice: "ほかのノードと同じ設定でインストールします。" };
+  if (versions.length > 1) return { ...r, state: "watch", label: "版が不一致", cls: "warn", action: "" };
+  return { ...r, state: "ok", label: "正常", cls: "good", action: "" };
+}const CLUSTER_STATES = { Succeeded: "正常", PartiallySucceeded: "一部のノードだけ成功", UpgradeFailedRollbackSucceeded: "アップグレード失敗（元に戻した）", Failed: "失敗", InProgress: "処理中" };
+// Differences between the cluster-level view (what the portal shows) and the per-node resources.
+function compareSources(inv) {
+  const c = get(inv, "cluster"); if (!c || s(c, "error")) return [];
+  const byKey = list => new Map(arr(list).map(x => [low(s(x, "key")), x]));
+  const nodeSide = byKey(get(inv, "extensions")), clusterSide = byKey(get(c, "extensions"));
+  return [...new Set([...clusterSide.keys(), ...nodeSide.keys()])].map(key => {
+    const cl = clusterSide.get(key), no = nodeSide.get(key), notes = [], note = (cls, text) => notes.push({ cls, text });
+    if (!cl) note("info", "クラスター単位の情報にはありません");
+    else if (!no) note("warn", "ノードごとの情報にはありません");
+    else {
+      const a = new Map(arr(get(cl, "nodes")).map(n => [low(s(n, "machine")), n])), b = new Map(arr(get(no, "nodes")).map(n => [low(s(n, "machine")), n]));
+      new Set([...a.keys(), ...b.keys()]).forEach(m => {
+        const p = a.get(m), q = b.get(m), name = s(q || p, "machine");
+        if (!p || !q) return note("warn", name + ": " + (p ? "ノードごと" : "クラスター単位") + "の情報にありません");
+        if (s(p, "version") !== s(q, "version")) note("warn", name + ": 版が違います（クラスター " + s(p, "version") + "／ノード " + s(q, "version") + "）");
+        if (low(s(p, "state")) !== low(s(q, "state"))) note("warn", name + ": 状態が違います（クラスター " + nodeState(s(p, "state"))[0] + "／ノード " + nodeState(s(q, "state"))[0] + "）");
+      });
+      const want = s(cl, "want"), off = arr(get(no, "nodes")).filter(n => want && s(n, "version") !== want);
+      if (off.length) note("bad", "クラスターが指定している版は " + want + " ですが、実際は違います: " + shortList(off.map(n => s(n, "machine") + " " + s(n, "version"))));
+    }
+    const state = s(cl, "state");
+    if (cl && state && state !== "Succeeded") note(/fail|partial/i.test(state) ? "bad" : "warn", "クラスター全体の状態: " + (CLUSTER_STATES[state] || state));
+    return { key, cl, no, notes, differs: notes.some(n => n.cls !== "info") };
+  }).sort((p, q) => q.differs - p.differs || p.key.localeCompare(q.key));
+}
+function extensionSummary() {
+  const inv = get(az(), "inventory"), machines = arr(get(inv, "machines")).filter(m => !s(m, "error")).map(m => s(m, "name"));
+  const list = arr(get(inv, "extensions")).map(x => ({ x, j: judgeExtension(x, machines) }));
+  const count = state => list.filter(e => e.j.state === state).length;
+  return { inv, machines, list, repair: count("repair"), watch: count("watch"), busy: count("busy"), ok: count("ok"), newer: list.filter(e => e.j.newer).length, todo: count("repair"), differs: compareSources(inv).filter(r => r.differs).length };
+}
+const ACTION_NAMES = { reapply: "再適用して修復", reinstall: "アンインストールして再インストール", install: "インストール" };
+const post2 = async (path, body) => { try { server = await (await post(path, body)).json(); } catch (e) {} signature = ""; render(); };
+function extensionDialog(e) {
+  const { x, j } = e, name = s(x, "name"), targets = j.targets;
+  dialog(ACTION_NAMES[j.action] + ": " + name, (d, close) => {
+    add(d, "p", "", "対象ノード " + targets.length + " 台（1 台ずつ順に実行し、失敗したら止めます）");
+    const picks = [];
+    if (targets.length > 1) {
+      add(d, "p", "muted", "台数が多いときは、まず一部のノードで試せます。");
+      const all = add(add(d, "div", "row"), "label"), every = add(all, "input"); every.type = "checkbox"; every.checked = true; add(all, "span", "", "すべて選択");
+      const grid = add(d, "div", "chips scroll");
+      targets.forEach(m => { const l = add(grid, "label", "chip"), c = add(l, "input"); c.type = "checkbox"; c.checked = true; c.value = m; add(l, "span", "", m); picks.push(c); c.addEventListener("change", () => ready()); });
+      every.addEventListener("change", () => { picks.forEach(c => c.checked = every.checked); ready(); });
+    } else add(d, "p", "", targets.join("、"));
+    const chosen = () => picks.length ? picks.filter(c => c.checked).map(c => c.value) : targets;
+    const note = { reapply: "同じ版の設定をもう一度適用します。アンインストールはしません。", reinstall: "いったん削除して入れ直します。その間、この Extension の機能は止まります。設定は保存してから実行しますが、保護された設定（キーなど）は Azure から読み出せないため、引き継がれません。", install: "ほかのノードの設定を使ってインストールします。保護された設定（キーなど）は引き継がれません。" }[j.action];
+    add(d, "div", "banner", note);
+    const boxes = [], box = text => { const l = add(d, "label"), c = add(l, "input"); c.type = "checkbox"; add(l, "span", "", text); boxes.push(c); c.addEventListener("change", () => ready()); };
+    const unsupported = j.action === "reinstall" && j.kind !== "user";
+    if (unsupported) { add(d, "div", "banner bad", "必須の Extension の削除は、公式にはサポートされていません。テスト環境専用です。再インストールに失敗すると、この Extension がない状態になることがあります。有効化の時間切れが原因の場合は、再インストールしても同じ失敗になる可能性があります。"); box("テスト環境であること、非サポートの操作であることを理解しました"); }
+    box("内容を確認しました。実行します");
+    const r = add(d, "div", "row end"); button(r, "キャンセル", "", close);
+    const go = button(r, "実行", "primary", async () => { const machines = chosen(); go.disabled = true; close(); await post2("/api/azure", { action: j.action, publisher: s(x, "publisher"), type: s(x, "type"), version: "", machines, unsupported }); });
+    function ready() { go.disabled = !(boxes.every(b => b.checked) && chosen().length); }
+    ready();
+  });
+}
+const runningText = a => { const from = Date.parse(s(a, "startedUtc")); return (from ? "開始から " + Math.max(0, Math.floor((Date.now() - from) / 60000)) + " 分。" : "") + s(a, "message").replace("Creating", "作成中").replace("Updating", "更新中").replace("Deleting", "削除中").replace("Failed", "前回の結果は失敗"); };
+const goSettings = () => { page = "settings"; history.replaceState(null, "", "#settings"); signature = ""; render(); };
+function extensionPage() {
+  const a = az(), busy = s(a, "busy"), sum = extensionSummary();
+  const top = panel("Extension の状態");
+  if (!get(a, "signedIn")) {
+    add(top, "p", "lead", "Extension の確認と修復には、Azure へのサインインが必要です。「接続設定」の「Azure 接続設定」で行ってください。");
+    iconButton(add(top, "div", "row"), "cloud", "Azure 接続設定を開く", "primary", goSettings);
+    if (s(a, "error")) add(top, "div", "banner bad", s(a, "error"));
+    return;
+  }
+  const line = add(top, "div", "verdict");
+  const working = busy && busy !== "list" && busy !== "discover";
+  if (working) pill(line, (ACTION_NAMES[busy] || busy) + "を実行中", "warn");
+  else if (!sum.inv) pill(line, busy ? "確認中..." : "未確認", "info");
+  else if (sum.repair) pill(line, "修復が必要です", "bad");
+  else if (sum.watch) pill(line, "版が不一致のものがあります", "warn");
+  else if (sum.busy) pill(line, "処理中です", "warn");
+  else pill(line, "エラーはありません", "good");
+  if (working) add(line, "span", "", runningText(a));
+  else if (sum.inv && sum.todo) add(line, "span", "", "下の一覧のボタンで対応してください。");
+  if (sum.inv) {
+    const m = add(top, "div", "metrics");
+    [[sum.repair, "エラー", "bad", "修復が必要（未インストールを含む）"], [sum.watch, "版が不一致", "warn", "ノードで版が違う"], [sum.newer, "新しい版が公開中", "info", "ソリューション更新で適用"], [sum.busy, "処理中", "info", "Azure で作業中"], [sum.ok, "正常", "good", "エラーなし"]].forEach(([n, label, cls, note]) => { const d = add(m, "div", "metric"); add(d, "b", cls, n + " 件"); add(d, "span", "", label); add(d, "small", "", note); });
+    const all = arr(get(sum.inv, "machines")), unread = all.filter(n => s(n, "error")), offline = all.filter(n => !s(n, "error") && !/^connected$/i.test(s(n, "status")));
+    if (unread.length) add(top, "div", "banner bad", unread.length + " 台を取得できません: " + shortList(unread.map(n => s(n, "name"))) + "。" + s(unread[0], "error"));
+    if (offline.length) add(top, "div", "banner bad", offline.length + " 台の Azure Arc が接続されていません: " + shortList(offline.map(n => s(n, "name")), 8) + "。接続が戻るまで Extension は操作できません。");
+  }
+  const bar = add(top, "div", "row");
+  iconButton(bar, "redo", busy === "list" ? "確認中..." : "状態を再確認", "", () => post2("/api/azure", { action: "refresh" })).disabled = !!busy;
+  add(bar, "span", "muted", (s(sum.inv, "atUtc") ? "確認: " + when(s(sum.inv, "atUtc")) + "。" : "") + "Azure の情報です。サインイン中は 10 分ごとに確認します。");
+  if (s(a, "error")) add(top, "div", "banner bad", s(a, "error"));
+  if (busy && busy !== "list" && busy !== "discover") { const d = add(top, "div", "banner"); add(d, "b", "", (ACTION_NAMES[busy] || busy) + " を実行中: " + s(a, "target")); add(d, "div", "", s(a, "message")); arr(get(a, "log")).slice(-6).forEach(x => add(d, "div", "muted", String(x))); add(d, "div", "muted", "数分から数十分かかります。このツールの黒いウィンドウは閉じないでください。"); }
+  const last = get(a, "last");
+  if (last && !busy) {
+    const d = add(top, "div", "banner" + (get(last, "ok") ? "" : " bad"), (ACTION_NAMES[s(last, "action")] || s(last, "action")) + "（" + (EXT_TITLES[s(last, "type")] || s(last, "type")) + "、" + when(s(last, "atUtc")) + "）: " + plainResult(s(last, "detail"), s(last, "type")));
+    if (!get(last, "ok") && sum.repair) add(d, "div", "", "内容は、下の「エラーの対応」で確認できます。");
+  }
+  if (isUpdating()) add(top, "div", "banner", "クラスターの更新中のため、Extension の変更はできません。");
+  if (!sum.inv) return;
+  const locked = !!busy || isUpdating(), byName = (p, q) => extensionTitle(p.x).localeCompare(extensionTitle(q.x));
+  const running = new Set(arr(get(a, "targets")).map(x => s(x, "type")));
+  const broken = sum.list.filter(e => e.j.state === "repair" || e.j.state === "busy" || running.has(s(e.x, "type"))).sort(byName);
+  const errors = panel("エラーの対応（" + (running.size ? "実行中 " + running.size + " 件、" : "") + "エラー " + sum.repair + " 件）", broken.length ? "この画面で操作するのは、エラーがある Extension だけです。" : "");
+  if (!broken.length) add(errors, "p", "lead", "対応が必要なエラーはありません。");
+  broken.forEach(e => extensionCard(errors, e, locked));
+
+  const flagged = new Set(compareSources(sum.inv).filter(r => r.differs).map(r => r.key));
+  const list = panel("バージョンと更新状況（" + sum.list.length + " 件）", "版は②の更新作業（ソリューション更新）で上げます。Extension の個別の更新はサポートされていないため、このツールからは行いません。");
+  const t = table(list, ["Extension", "いまの版", "公開中の版", "自動アップグレード", "状態"]);
+  sum.list.slice().sort((p, q) => (q.j.state !== "ok") - (p.j.state !== "ok") || byName(p, q)).forEach(e => {
+    const { x, j } = e, tr = add(t, "tr"), first = add(tr, "td"); add(first, "b", "", extensionTitle(x)); add(first, "div", "muted", s(x, "name"));
+    const now = add(tr, "td");
+    if (j.versions.length > 1) j.nodes.forEach(n => add(now, "div", "", s(n, "machine") + " " + s(n, "version"))); else add(now, "div", "", j.current);
+    const pub = add(tr, "td", "", j.latest || "取得できません"); if (j.newer) add(pub, "div", "muted", "新しい版あり（ソリューション更新で適用）");
+    add(tr, "td", "", j.auto ? "オン" : "オフ");
+    const state = add(tr, "td");
+    if (j.state === "ok" && flagged.has(low(s(x, "key")))) pill(state, "下の比較を確認", "warn");
+    else pill(state, j.state === "ok" ? "全 " + j.nodes.length + " 台 正常" : j.label, j.cls);
+  });
+  add(list, "p", "muted", "「公開中の版」は Azure に公開されている版です。今のクラスターで使える版とは限りません。自動アップグレードがオンの Extension は、Azure が版を上げることがあります。");
+  comparisonPanel(sum.inv);
+}function comparisonPanel(inv) {
+  const c = get(inv, "cluster"); if (!c) return;
+  const p = panel("クラスターAPI と ノードの API から取得した情報の比較", "不具合の調査やサポートへの問い合わせに使う補足情報です。Azure Portal のクラスター画面はクラスター API、上の一覧と操作はノードの API の情報です。");
+  if (s(c, "error")) return void add(p, "div", "banner bad", "クラスター単位の情報を取得できません。" + s(c, "error"));
+  const rows = compareSources(inv), differ = rows.filter(r => r.differs), only = rows.filter(r => !r.cl), same = rows.length - differ.length - only.filter(r => !r.differs).length;
+  add(p, "p", "lead", differ.length ? differ.length + " 件の Extension で、2 つの API の内容の違い、またはクラスター全体の異常があります（クラスター " + s(c, "name") + "）。" : "両方にある " + same + " 件は一致しています。");
+  if (differ.length) {
+    const t = table(add(p, "div", "scroll"), ["Extension", "クラスター API", "ノードの API", "確認する点"]);
+    const side = (td, x, head) => { if (!x) return add(td, "div", "muted", "なし"); if (head) add(td, "div", "", head); arr(get(x, "nodes")).forEach(n => add(td, "div", "muted", s(n, "machine") + " " + s(n, "version") + " " + nodeState(s(n, "state"))[0])); };
+    differ.forEach(r => {
+      const tr = add(t, "tr"), x = r.no || r.cl; add(add(tr, "td"), "b", "", extensionTitle({ type: r.key.split("/")[1] && s(x, "type"), name: s(x, "name") }));
+      side(add(tr, "td"), r.cl, "指定の版 " + (s(r.cl, "want") || "指定なし")); side(add(tr, "td"), r.no, "");
+      const td = add(tr, "td"); r.notes.forEach(n => add(td, "div", n.cls, n.text));
+    });
+    if (same > 0) add(p, "p", "muted", "ほかの " + same + " 件は一致しています。");
+  }
+  if (only.length) add(p, "p", "muted", "ノードごとの情報にだけあるもの: " + only.map(r => s(r.no, "name")).join("、"));
+}
+const EXT_TITLES = { LcmController: "更新の実行役（ライフサイクル管理）", DeviceManagementExtension: "デバイス管理", TelemetryAndDiagnostics: "診断データの収集", EdgeRemoteSupport: "リモート サポート", AdminCenter: "Windows Admin Center", AzureMonitorWindowsAgent: "監視データの収集（Azure Monitor）", "ChangeTracking-Windows": "変更の追跡", "MDE.Windows": "Microsoft Defender for Endpoint", WindowsPatchExtension: "Windows の更新管理" };
+const extensionTitle = x => EXT_TITLES[s(x, "type")] || s(x, "name");
+const nodeState = st => /^succeeded$/i.test(st) ? ["正常", "good"] : /^failed$/i.test(st) ? ["エラー", "bad"] : EXT_BUSY.test(st) ? ["処理中", "warn"] : [st || "不明", "warn"];
+// Turns a raw extension error into plain words. The known patterns are kept in error-guide.json.
+let errorGuide = null;
+const OPERATIONS = { install: "インストール", enable: "有効化", update: "更新", disable: "停止", uninstall: "アンインストール" };
+const failedOperation = message => (String(message).match(/failed during (install|enable|update|disable|uninstall)/i) || [])[1]?.toLowerCase() || "";
+function explainError(message, type, guide = errorGuide) {
+  const m = String(message), facts = [], notes = [];
+  arr(get(guide, "errors")).forEach(e => {
+    let hit = false; try { hit = (!s(e, "type") || s(e, "type") === type) && new RegExp(s(e, "match"), "i").test(m); } catch (x) {}
+    if (!hit) return;
+    (get(e, "note") ? notes : facts).push(s(e, "text"));
+  });
+  const operation = failedOperation(m), known = facts.length > 0;
+  if (!known && operation) facts.push("Extension の" + OPERATIONS[operation] + "に失敗しました。");
+  const stopped = [...new Set([...m.matchAll(/Stopped\s+\S+(?:\.\.\.)?\s+([A-Za-z]\w+Service)\b/g)].map(x => x[1]))];
+  if (stopped.length) facts.push("エラーが起きた時点では、サービス " + stopped.join("、") + " が停止していました（今の状態とは違う場合があります）。");
+  return { facts, notes, known, services: stopped };
+}
+// One or two plain lines for an operation result. The raw text stays only in "エラーの原文".
+function plainResult(detail, type = "", guide = errorGuide) {
+  const m = String(detail), mark = "で失敗しました: ", cut = m.indexOf(mark);
+  if (cut < 0 && !/Extension failed|\n|CategoryInfo|Exception/.test(m)) return m.length > 200 ? m.slice(0, 200) + "…" : m;
+  const why = explainError(cut < 0 ? m : m.slice(cut + mark.length), type, guide).facts[0];
+  return (cut < 0 ? "失敗しました。" : m.slice(0, cut) + "で失敗しました。") + (why || "原因は、このツールに未登録です。");
+}
+// Only what was read inside the node. No cause or remedy is guessed.
+function nodeVerdict(local, message = "", baseServices = arr(get(errorGuide, "baseServices"))) {
+  if (!local || s(local, "error")) return { kind: "unknown", cls: "warn", text: "ノードの中を確認できていません" + (s(local, "error") ? "（" + s(local, "error") + "）" : "。「状態を再確認」を押してください") + "。", lines: [], alert: "" };
+  const base = baseServices.length ? baseServices.map(String) : ["himds", "GCArcService", "ExtensionService"];
+  const services = arr(get(local, "services")), down = services.filter(v => s(v, "status") !== "Running").map(v => s(v, "name"));
+  const lines = ["Azure Arc エージェント: " + (s(local, "agent") || "不明"), "サービス: " + services.map(v => s(v, "name") + " = " + (s(v, "status") === "Running" ? "実行中" : s(v, "status") || "なし")).join("、"), "Extension 自身の最後の報告: " + (s(local, "report") === "success" ? "成功" : s(local, "report") || "なし") + (s(local, "reportedUtc") ? "（" + when(s(local, "reportedUtc")) + "）" : "")];
+  const logAt = Date.parse(s(local, "logUtc")), silent = Date.parse(s(local, "checkedUtc")) - logAt > 3600000;
+  let run = get(local, "run"), alert = "";
+  if (run && Date.parse(s(run, "endUtc")) < Date.parse(s(local, "installedUtc"))) run = null;
+  if (silent) { run = null; alert = "Azure Arc のログ（gc_ext.log）は、" + when(s(local, "logUtc")) + " から更新されていません。"; }
+  lines.push(run ? "Azure Arc が最後に実行した有効化: " + (get(run, "ok") ? "成功" : "失敗") + "（" + when(s(run, "endUtc")) + "、" + Math.round(get(run, "seconds") / 6) / 10 + " 分）" : "Azure Arc の直近の実行記録はありません。");
+  lines.push("確認していないこと: この Extension の機能が実際に働いているか");
+  const result = (kind, cls, text) => ({ kind, cls, text, lines, alert });
+  if (s(local, "agent") !== "Connected" || down.some(n => base.includes(n))) return result("agent", "bad", "Azure Arc エージェントが未接続、または基本サービスが停止しています。");
+  if (down.length || s(local, "report") !== "success") return result("extension", "bad", "エージェントは接続していますが、この Extension のサービスか報告に問題があります。");
+  const operation = failedOperation(message);
+  if (operation && operation !== "enable") return result("unknown", "warn", OPERATIONS[operation] + "の失敗は、この確認だけでは判断できません。成功の報告は、以前のものかもしれません。");
+  if (run && !get(run, "ok") && s(local, "reportedUtc") && Date.parse(s(local, "reportedUtc")) < Date.parse(s(run, "endUtc")) - 60000) return result("unknown", "warn", "判断できません。最後の成功の報告は、失敗より前のものです。");
+  return result("ok", "warn", "確認した範囲（エージェント、サービス、Extension の報告）に異常はありません。Azure が「失敗」としている理由は、この確認では分かりません。");
+}function errorHelp(card, x, message, names) {
+  const h = explainError(message, s(x, "type")), box = add(card, "div", "banner");
+  add(box, "b", "", "エラーの記録から分かること（" + shortList(names) + "）");
+  h.facts.forEach(t => add(box, "div", "", t));
+  if (!errorGuide) add(box, "div", "warn", "エラーの説明ファイル（error-guide.json）を読み込めません。ファイルの内容を確認してください。");
+  else if (!h.known) add(box, "div", "", "このエラーの説明は、ツールに未登録です。");
+  h.notes.forEach(t => add(box, "div", "muted", t));
+  const checks = names.map(name => ({ name, v: nodeVerdict(get(arr(get(x, "nodes")).find(n => s(n, "machine") === name), "local"), message) }));
+  checks.forEach(({ name, v }) => { add(box, "b", "", name + " の今の状態"); add(box, "div", v.cls, v.text); if (v.alert) add(box, "div", "bad", v.alert); v.lines.forEach(l => add(box, "div", "muted", l)); });
+  add(box, "p", "", "原因の特定と対処は、このツールでは行いません。サポートに相談してください。");
+  button(add(box, "div", "row"), "社内の AI に聞く文章を作る", "small", () => aiDialog(x, names, checks, message));  const d = add(card, "details"); add(d, "summary", "", "エラーの原文（" + shortList(names) + "）"); add(d, "div", "muted scroll", message);
+}
+// A question for an in-house AI assistant: the facts from this tool, with names hidden.
+function aiQuestion(x, names, checks, message, words) {
+  const nodes = arr(get(x, "nodes")).filter(n => names.includes(s(n, "machine")));
+  const facts = [
+    "あなたは Azure Local と Azure Arc の技術サポート担当です。次の Extension エラーについて教えてください。",
+    "",
+    "知りたいこと",
+    "1. 考えられる原因と、その根拠",
+    "2. 読み取りだけで確認する手順（コマンドと、見るべき場所）",
+    "3. 公式にサポートされる対処（サポートされない操作は、そう明記してください）",
+    "4. 参照した公式ドキュメントや既知の問題",
+    "推測は「推測」と書いてください。分からない場合は「分からない」と答えてください。",
+    "",
+    "状況",
+    "Extension: " + s(x, "publisher") + "/" + s(x, "type") + "（" + (s(x, "kind") === "user" ? "追加した Extension" : "Azure が管理する必須の Extension") + "）",
+    "版: " + nodes.map(n => s(n, "machine") + " " + s(n, "version")).join("、") + "（公開中の版 " + (s(x, "latest") || "不明") + "）",
+    "エラーのノード: " + names.join("、") + "（対象ノードは全部で " + arr(get(x, "nodes")).length + " 台）",
+    ...checks.flatMap(c => ["", "ノード内の確認 " + c.name + ": " + c.v.text, c.v.alert, ...c.v.lines].filter((l, i) => !i || l)),
+    "",
+    "エラーの原文",
+    String(message).slice(0, 5000)
+  ].join("\n");
+  return maskText(facts, words);
+}
+function aiDialog(x, names, checks, message) {
+  const inv = get(az(), "inventory"), conn = get(server, "connection"), config = get(az(), "config");
+  const fqdn = [...arr(get(conn, "nodes")).map(String)], domains = fqdn.map(n => n.split(".").slice(1).join("."));
+  const words = new Set([...arr(get(inv, "machines")).map(n => s(n, "name")), ...fqdn, ...domains, s(conn, "cluster"), s(get(inv, "cluster"), "name"), s(config, "resourceGroup"), s(az(), "user"), s(conn, "user")].filter(Boolean));
+  dialog("社内の AI に聞く", (d, close) => {
+    add(d, "p", "", "下の文章をコピーして、社内で利用が認められた AI に貼り付けてください。ツールからは送信しません。");
+    add(d, "div", "banner", "ノード名、クラスター名、IP アドレスなどは置き換えていますが、漏れがないか、送る前に確認してください。AI の回答は、公式ドキュメントで確かめてから実行してください。");
+    const area = add(d, "textarea"); area.rows = 16; area.style.width = "100%"; area.value = aiQuestion(x, names, checks, message, words);
+    const r = add(d, "div", "row end"); button(r, "閉じる", "", close);
+    const b = button(r, "コピー", "primary", () => navigator.clipboard.writeText(area.value).then(() => b.textContent = "コピーしました", () => { area.select(); b.textContent = "選択しました。Ctrl+C でコピー"; }));
+  });
+}
+// What happens to one node: the version it has, the version it will get, and why.
+function nodeRows(e) {
+  const { j } = e;
+  const rows = j.missing.map(m => ({ machine: m, version: "未インストール", state: "なし", cls: "bad", message: "", act: true }));
+  j.nodes.forEach(n => {
+    const [state, cls] = nodeState(s(n, "state")), machine = s(n, "machine"), act = j.targets ? j.targets.includes(machine) : false;
+    rows.push({ machine, version: s(n, "version"), state, cls, message: s(n, "message"), act: act || cls !== "good" });
+  });
+  return rows.sort((a, b) => verOrder(a.machine, b.machine));
+}
+function extensionCard(parent, e, locked) {
+  const { x, j } = e, card = add(parent, "div", "ext-card" + (j.cls === "bad" ? " bad-b" : "")), head = add(card, "div", "head"), title = add(head, "div", "title");
+  const running = arr(get(az(), "targets")).find(t => s(t, "type") === s(x, "type")), doing = running ? (ACTION_NAMES[s(az(), "busy")] || s(az(), "busy")) + "を実行中" : "";
+  add(title, "span", "", extensionTitle(x)); pill(title, doing || j.label, doing ? "warn" : j.cls);
+  const ops = add(head, "div", "row");
+  if (j.action) iconButton(ops, "wrench", ACTION_NAMES[j.action] + "（" + j.targets.length + " 台）", "primary", () => extensionDialog(e)).disabled = locked;
+  if (j.kind === "platform" && j.failed.length) iconButton(ops, "wrench", "アンインストールして再インストール（非サポート）", "", () => extensionDialog({ x, j: { ...j, action: "reinstall", targets: j.failed.map(n => s(n, "machine")) } })).disabled = locked;
+  add(card, "div", "muted", s(x, "name") + " ・ " + (j.kind === "user" ? "追加した Extension" : j.kind === "core" ? "必須（更新の本体）" : "必須（Azure が管理）") + " ・ 公開中の版 " + (s(x, "latest") || "取得できません") + (j.newer ? "（ソリューション更新で適用）" : ""));
+  if (doing) { const d = add(card, "div", "banner"); add(d, "b", "", doing + "（" + shortList(arr(get(running, "machines")).map(String)) + "）"); add(d, "div", "", runningText(az())); add(d, "div", "muted", "下に出ているエラーは、操作を始める前のものです。"); }
+  else if (j.advice) add(card, "p", "lead", j.advice);
+  const rows = nodeRows(e);
+  const heads = ["ノード", "いまの版", "状態"];
+  if (rows.length <= 8) {
+    const t = table(card, heads);
+    rows.forEach(r => { const tr = add(t, "tr"); add(tr, "td", "", r.machine); add(tr, "td", "", r.version); pill(add(tr, "td"), r.state, r.cls); });
+  } else {
+    // many nodes: one row per identical situation
+    const groups = new Map(); rows.forEach(r => { const key = [r.state, r.version].join("|"); if (!groups.has(key)) groups.set(key, { ...r, names: [] }); groups.get(key).names.push(r.machine); });
+    const t = table(card, ["ノード（台数）"].concat(heads.slice(1)));
+    [...groups.values()].sort((a, b) => b.act - a.act || (b.cls === "bad") - (a.cls === "bad")).forEach(g => {
+      const tr = add(t, "tr"), first = add(tr, "td"); add(first, "b", "", g.names.length + " 台"); add(first, "div", "", shortList(g.names, 6));
+      if (g.names.length > 6) { const d = add(first, "details"); add(d, "summary", "", "すべてのノード名"); add(d, "div", "muted scroll", g.names.join("、")); }
+      add(tr, "td", "", g.version); pill(add(tr, "td"), g.state, g.cls);
+    });
+  }
+  const errors = new Map(); rows.filter(r => r.message).forEach(r => errors.set(r.message, (errors.get(r.message) || []).concat(r.machine)));
+  errors.forEach((names, message) => errorHelp(card, x, message, names));
+}
+const azureForm = { revision: -1, tenant: "", subscription: "", resourceGroup: "", machines: "" };
+function azureSettings() {
+  const a = az(); if (!a) return;
+  const c = get(a, "config"), busy = s(a, "busy"), login = get(a, "login");
+  if (azureForm.revision !== get(a, "revision")) { azureForm.revision = get(a, "revision"); if (c) { azureForm.tenant = s(c, "tenant"); azureForm.subscription = s(c, "subscription"); azureForm.resourceGroup = s(c, "resourceGroup"); azureForm.machines = arr(get(c, "machines")).join(", "); } }
+  const p = panel("Azure 接続設定（③ Extension の状態のための設定）", "この設定とサインインは、Extension の確認と修復だけに使います。ほかの機能は Azure に接続しません。"), f = add(p, "div", "form");
+  add(f, "h3", "", "1. 接続先の Azure");
+  iconButton(add(f, "div", "row"), "server", busy === "discover" ? "ノードから取得中..." : "ノードから自動取得", "", () => post2("/api/azure", { action: "discover" })).disabled = !!busy;
+  [["テナント ID", "tenant"], ["サブスクリプション ID", "subscription"], ["リソース グループ", "resourceGroup"], ["Azure Arc のマシン名（カンマ区切り）", "machines"]].forEach(([title, key]) => { add(f, "h3", "", title); const i = add(f, "input"); i.type = "text"; i.value = azureForm[key]; i.setAttribute("aria-label", title); i.addEventListener("input", () => { azureForm[key] = i.value; }); });
+  iconButton(add(f, "div", "row"), "check", "この内容で保存", "", () => post2("/api/azure", { action: "save", tenant: azureForm.tenant.trim(), subscription: azureForm.subscription.trim(), resourceGroup: azureForm.resourceGroup.trim(), machines: azureForm.machines })).disabled = !!busy;
+  add(f, "h3", "", "2. Azure へのサインイン");
+  const signed = get(a, "signedIn"), bar = add(f, "div", "row");
+  if (signed) { pill(bar, "サインイン中: " + (s(a, "user") || "（ユーザー名不明）"), "good"); button(bar, "サインアウト", "", () => post2("/api/azure", { action: "signout" })); }
+  else {
+    pill(bar, "未サインイン", "info");
+    iconButton(bar, "cloud", "ブラウザーでサインイン", "primary", async () => { await post2("/api/azure", { action: "signin-browser" }); const l = get(az(), "login"); if (s(l, "url")) location.assign(s(l, "url")); });
+    iconButton(bar, "list", "コードでサインイン", "", () => post2("/api/azure", { action: "signin-device" }));
+  }
+  if (login && s(login, "mode") === "device") { const d = add(f, "div", "banner"); add(d, "div", "", "次のページを開き、コードを入力してください（別の PC やスマートフォンでもできます）。"); const link = add(d, "a", "", s(login, "url")); link.href = s(login, "url"); link.target = "_blank"; link.rel = "noreferrer"; add(d, "p", "lead", "コード: " + s(login, "userCode")); }
+  if (s(a, "error")) add(f, "div", "banner bad", s(a, "error"));
+  const ul = add(p, "ul"); ["サインイン情報（トークン）は保存しません。ツールを起動し直すと、もう一度サインインします。", "必要な権限: 対象のリソース グループで、Azure Connected Machine リソース管理者または共同作成者。", "接続先は azure.json に保存します。"].forEach(x => add(ul, "li", "", x));
+}
+
+/* ---------- page: connection ---------- */
+const form = { nodes: null, mode: "current", user: "", password: "" };
+function settingsPage() {
+  const c = get(server, "connection");
+  const now = panel("いまの接続先");
+  if (!c) { add(now, "p", "muted", "読み込み中..."); return; }
+  add(now, "p", "lead", "クラスター: " + (s(c, "cluster") || "起動時の指定") + " ／ ノード: " + arr(get(c, "nodes")).join("、"));
+  add(now, "p", "", "接続ユーザー: " + (s(c, "mode") === "user" ? s(c, "user") : "ツールを起動したユーザー（" + s(c, "runAs") + "）"));
+  add(now, "p", "muted", "このツールは " + s(c, "computer") + " で動いています。Azure に接続するのは「③ Extension の状態」だけです（下の Azure 接続設定）。");
+  if (form.nodes === null) { form.nodes = s(c, "cluster") || arr(get(c, "nodes")).join(", "); form.mode = s(c, "mode") || "current"; form.user = s(c, "user"); }
+  const p = panel("接続先と管理者の変更"), f = add(p, "div", "form"), testing = !!get(c, "testing");
+  if (get(c, "needPassword")) add(f, "div", "banner", "ツールを起動し直したため、パスワードの入力が必要です。入力して接続してください。");
+  const field = (title, key, type, hint) => { add(f, "h3", "", title); const i = add(f, "input"); i.type = type; i.value = form[key]; i.placeholder = hint; i.autocomplete = type === "password" ? "new-password" : "off"; i.setAttribute("aria-label", title); i.addEventListener("input", () => { form[key] = i.value; }); return i; };
+  field("クラスター名", "nodes", "text", "例: CLUSTER01 または cluster01.contoso.com");
+  add(f, "p", "muted", "ノードは自動で取得します。クラスター名で接続できない場合は、ノード名も入力できます。");
+  add(f, "h3", "", "接続に使うユーザー");
+  [["current", "ツールを起動したユーザー（" + s(c, "runAs") + "）"], ["user", "別の管理者ユーザーを指定する"]].forEach(([value, label]) => { const l = add(f, "label"), r = add(l, "input"); r.type = "radio"; r.name = "mode"; r.checked = form.mode === value; r.addEventListener("change", () => { form.mode = value; render(); }); add(l, "span", "", label); });
+  if (form.mode === "user") {
+    field("ユーザー名", "user", "text", "例: CONTOSO\\\\admin または admin@contoso.com");
+    field("パスワード", "password", "password", "保存しません");
+  }
+  const bar = add(f, "div", "row");
+  iconButton(bar, "check", testing ? "接続を確認中..." : "接続テストして切り替える", "primary", async () => {
+    const body = { nodes: form.nodes, mode: form.mode, user: form.user, password: form.mode === "user" ? form.password : "" };
+    form.password = "";
+    try { server = await (await post("/api/connection", body)).json(); } catch (e) {}
+    signature = ""; render();
+  }).disabled = testing;
+  if (get(c, "error")) add(f, "div", "banner bad", s(c, "error"));
+  const results = arr(get(c, "results"));
+  if (results.length) { const t = table(f, ["接続先", "結果", "内容"]); results.forEach(x => { const tr = add(t, "tr"); add(tr, "td", "", s(x, "node")); pill(add(tr, "td"), get(x, "ok") ? "OK" : "NG", get(x, "ok") ? "good" : "bad"); add(tr, "td", "", s(x, "detail")); }); }
+  azureSettings();
+  const note = panel("ご注意"), ul = add(note, "ul");
+  ["パスワードは保存しません。ツールを起動している間だけ、メモリに保持します。", "接続テストに成功したときだけ切り替えます。接続先とユーザー名は connection.json に保存します。", "履歴や記録は、クラスターごとに分けて保存します。", "ツールの起動中は、このPCにサインインしている人が、この画面から操作できます。使い終わったら、黒いウィンドウを閉じてください。", "ドメインに参加していない PC から接続する場合は、WinRM の信頼設定（TrustedHosts または HTTPS）が別途必要です。"].forEach(x => add(ul, "li", "", x));
+}
+
+/* ---------- shell ---------- */
+function render() {
+  const nav = $("tabs"); nav.replaceChildren();
+  TABS.forEach(([id, label]) => { if (id === "update" || id === "extension") add(nav, "span", "arrow", "→").setAttribute("aria-hidden", "true"); if (id === "|") { add(nav, "span", "sep").setAttribute("aria-hidden", "true"); return; } const b = button(nav, label, "", () => { page = id; history.replaceState(null, "", "#" + id); lastLive = 0; render(); requestLive(); }); b.setAttribute("aria-selected", String(id === page)); if (id === "extension") { const todo = extensionSummary().todo; if (todo) add(b, "span", "count", String(todo)).title = "対応が必要な Extension の数"; } });
+  const open = [...document.querySelectorAll("#content details")].map(d => d.open), y = window.scrollY;
+  $("content").classList.toggle("locked", page === "check" && !!data && isUpdating());
+  $("content").replaceChildren();
+  if (get(get(server, "connection"), "needPassword") && page !== "settings") { const n = panel("接続にパスワードが必要です"); add(n, "p", "lead", "「接続設定」でパスワードを入力してください。表示している内容は、前回取得したものです。"); iconButton(n, "check", "接続設定を開く", "primary", () => { page = "settings"; history.replaceState(null, "", "#settings"); render(); }); if (!data) return; }
+  if (page === "settings") { settingsPage(); return; }
+  if (server && get(server, "connection") && !arr(get(get(server, "connection"), "nodes")).length && page !== "settings") { const n = add($("content"), "div", "banner"); add(n, "span", "", "はじめに、対象のクラスターを指定してください。 "); button(n, "接続設定を開く", "small", goSettings); return; }
+  if (page === "extension") { extensionPage(); return; }
+  const need = extensionSummary();
+  if (need.todo && page === "check") { const n = add($("content"), "div", "banner"); add(n, "span", "", "Extension にエラーがあります（" + need.repair + " 件）。 "); button(n, "③ Extension の状態を開く", "small", () => { page = "extension"; history.replaceState(null, "", "#extension"); signature = ""; render(); }); }
+  if (!data && page !== "how") { add(panel("収集中"), "p", "muted", "クラスターから情報を集めています。1〜2 分かかります。"); return; }
+  ({ how: howPage, check: checkPage, update: updatePage, summary: summaryPage })[page]?.();
+  document.querySelectorAll("#content details").forEach((d, i) => { d.open = !!open[i]; });
+  window.scrollTo(0, y);
+}
+let signature = "", revision = null;
+async function poll() {
+  if (polling) return; polling = true;
+  try {
+    server = await (await fetch("/api/status", { cache: "no-store" })).json();
+    const rev = get(get(server, "connection"), "revision");
+    if (revision !== null && rev !== revision) { data = null; loadedStamp = null; queue = []; lastLive = 0; lastProgress = 0; lastRun = 0; wasRunning = false; wasUpdating = false; stepsTop = null; form.nodes = null; owners = new Map(); moved = new Map(); ownersAt = ""; selectedNode = ""; signature = ""; }
+    revision = rev;
+    if (get(server, "hasSnapshot") && s(server, "completedUtc") !== loadedStamp) {
+      const r = await fetch("/api/snapshot", { cache: "no-store" });
+      if (r.ok) { data = await r.json(); loadedStamp = s(server, "completedUtc"); signature = ""; }
+    }
+    $("status").textContent = (get(server, "collecting") ? "収集中... " : "") + (data ? "表示中のデータ: " + when(s(data, "capturedAtUtc")) : "") + (get(server, "lastError") ? " · 直近の収集は失敗: " + s(server, "lastError") : "");
+    drainQueue();
+    const tasks = get(server, "tasks");
+    const azKey = [get(az(), "revision"), s(az(), "busy"), get(az(), "signedIn")];
+    const next = page === "settings" ? JSON.stringify([get(server, "connection"), azKey]) : page === "extension" ? JSON.stringify([azKey, s(az(), "message"), isUpdating()]) : JSON.stringify([azKey, get(get(server, "connection"), "needPassword"), isUpdating(), page === "check" ? stepTree(currentRun().update).path.map(x => x.name) : null, loadedStamp, queue.length, recheckingId(), get(get(tasks, "recheck"), "running"), get(get(tasks, "update"), "running"), get(get(tasks, "update"), "completedUtc"), arr(get(server, "rechecks")).map(x => s(x, "atUtc")), arr(get(server, "records")).length, get(get(server, "precheck"), "running"), !!get(server, "collecting"), get(get(tasks, "progress"), "completedUtc"), get(get(tasks, "override"), "running"), get(get(tasks, "override"), "completedUtc"), page === "update" ? [get(get(tasks, "live"), "completedUtc"), get(get(tasks, "live"), "error"), get(get(tasks, "run"), "completedUtc"), get(get(tasks, "run"), "error"), currentRun().phase, Math.floor(Date.now() / 60000)] : null]);
+    if (next !== signature && !$("dialog").open) { signature = next; render(); }
+    requestLive();
+    requestProgress();
+    requestRun();
+  } catch (e) {
+    $("status").textContent = "収集サーバーに接続できません。サーバーの PowerShell ウィンドウが開いているか確認してください。表示は古い可能性があります。";
+  } finally { polling = false; }
+}
+
+/* ---------- self test ---------- */
+function selfTest() {
+  const out = [], test = (name, ok) => out.push([name, ok ? "PASS" : "FAIL"]);
+  const rs = [{ match: "^Disk", what: "disk", probe: "vdisk" }, { match: "^Url", what: "url", probe: "url" }];
+  const items = [{ title: "Disk A", status: "FAILURE", severity: "CRITICAL" }, { title: "Url B", status: "SUCCESS", severity: "CRITICAL" }, { title: "Zzz", status: "FAILURE", severity: "INFORMATIONAL" }];
+  const m = buildModel(items, rs, new Map(), new Map(), 1000);
+  test("重大な失敗は対処が必要", m[0].state === "action");
+  test("重要度が高くても成功は合格", m[1].state === "ok");
+  test("未分類は参考として残る", m[2].state === "info" && m[2].items.length === 1);
+  const info = buildModel([{ title: "Disk A", status: "FAILURE", severity: "INFORMATIONAL" }], rs, new Map([["disk", { id: "disk", ok: false, atUtc: new Date(5000).toISOString() }]]), new Map(), 1000);
+  test("参考の項目は再確認 NG でも参考のまま", info[0].state === "info");
+  const newer = buildModel(items, rs, new Map([["disk", { id: "disk", ok: true, atUtc: new Date(5000).toISOString() }]]), new Map(), 1000);
+  test("新しい再確認 OK は別の状態になる", newer[0].state === "rechecked");
+  const older = buildModel(items, rs, new Map([["disk", { id: "disk", ok: true, atUtc: new Date(500).toISOString() }]]), new Map(), 1000);
+  test("公式より古い再確認は使わない", older[0].state === "action");
+  const now = Date.now(), u = { state: "ReadyToInstall", healthCheckDate: new Date(now - 1000).toISOString(), healthCheckResult: [] };
+  test("条件がそろえば更新できる", verdict(u, now).cls === "good");
+  test("重大な失敗があれば不可", verdict({ ...u, healthCheckResult: [{ Status: "FAILURE", Severity: "CRITICAL" }] }, now).cls === "bad");
+  test("3 日を超えたら不可", verdict({ ...u, healthCheckDate: new Date(now - 4 * 86400000).toISOString() }, now).cls === "bad");
+  const bridge = "1d3d18e0910484c8b179400ac07b22310e8bf9aeede3f-control-plan2n2ft-48b86ce0";
+  test("リソースブリッジの表示名", vmLabel(bridge) === "リソースブリッジ" && vmLabel("aks" + bridge) !== "リソースブリッジ" && vmLabel("x-control-plan2") === "x-control-plan2");
+  const saved = [data, server]; data = { updates: [u], environment: { state: "UpdateAvailable" } }; server = {};
+  test("準備済みならインストール可", updateBlockers("install", u).length === 0);
+  test("重大な失敗があればインストール不可", updateBlockers("install", { ...u, healthCheckResult: [{ Status: "FAILURE", Severity: "CRITICAL" }] }).length > 0);
+  test("未準備ならインストール不可", updateBlockers("install", { state: "Ready" }).length > 0);
+  server = { records: [{ type: "update", id: "install", what: "1.0", ok: true, atUtc: new Date().toISOString() }] };
+  test("開始直後はボタンを無効にする", currentRun().phase === "starting" && updateBlockers("install", u).length > 0);
+  server = { tasks: { run: { result: { atUtc: new Date().toISOString(), updates: [{ version: "1.0", state: "Installing", steps: [{ depth: 1, name: "A", status: "InProgress" }, { depth: 2, name: "B", status: "InProgress" }] }] } } } };
+  test("実行中の工程を表示できる", currentRun().phase === "running" && stepTree(currentRun().update).path.map(x => x.name).join(">") === "A>B");
+  const stopped = { version: "1.0", state: "InstallationFailed" };
+  server = {}; data = { updates: [stopped, { state: "NotApplicableBecauseAnotherUpdateIsInProgress" }], environment: { state: "UpdateFailed" } };
+  test("失敗した更新は再実行できる", updateBlockers("resume", stopped).length === 0 && currentRun().phase === "failed");
+  test("失敗していない更新は再実行できない", updateBlockers("resume", { state: "ReadyToInstall" }).length > 0);
+  const st = (name, status, children = []) => ({ name, status, children });
+  test("ストレージ復旧の段階", recoveryStage([{ state: "Down" }], [], []) === 1 && recoveryStage([{ state: "Up" }], [{ health: "Warning" }], []) === 2 && recoveryStage([{ state: "Up" }], [], [{ name: "V-Repair" }]) === 2 && recoveryStage([{ state: "Up" }], [{ health: "Healthy" }], []) === 3);
+  const liveNow = { nodes: [{ state: "Paused", drain: "InProgress" }], migrations: [] };
+  test("退避中の Pending は移動中と表示", vmState({ name: "v", state: "Pending" }, liveNow, false).moving && !vmState({ name: "v", state: "Pending" }, { nodes: [{ state: "Up" }] }, false).moving);
+  test("移行ジョブの移動先を表示", vmState({ name: "v", state: "Pending" }, { migrations: [{ vm: "v", from: "A", to: "B.contoso.com", percent: 40 }] }, false).detail === "A → B 40%");
+  owners = new Map(); ownersAt = ""; trackMoves({ atUtc: "1", groups: [{ type: "VirtualMachine", name: "t1", owner: "A" }] }); trackMoves({ atUtc: "2", groups: [{ type: "VirtualMachine", name: "t1", owner: "B" }] });
+  test("取得の間に終わった移動を表示", vmState({ name: "t1", state: "Online" }, {}, false).detail.startsWith("移動済み: A → B"));
+  owners = new Map(); moved = new Map(); ownersAt = "";
+  const inv = (want, state, v) => ({ cluster: { extensions: [{ key: "p/t", want, state, nodes: [{ machine: "A", version: v, state: "Succeeded" }] }] }, extensions: [{ key: "p/t", nodes: [{ machine: "a", version: "2.0", state: "Succeeded" }] }] });
+  test("2 つの情報が同じなら違いなし", !compareSources(inv("2.0", "Succeeded", "2.0"))[0].differs);
+  test("指定の版と実際の版の違いを表示", compareSources(inv("1.0", "Succeeded", "2.0"))[0].differs);
+  test("ノードの版の違いを表示", compareSources(inv("", "Succeeded", "1.0"))[0].differs);
+  test("クラスター全体の失敗を表示", compareSources(inv("2.0", "UpgradeFailedRollbackSucceeded", "2.0"))[0].differs);
+  const guide = { errors: [{ match: "Enable command timed out", text: "t" }, { match: "Log name .{0,80}does not exist", text: "n", note: true }, { match: "(", text: "bad" }] };
+  const why = explainError('Extension failed during enable. Extension Enable command timed out. Write-EventLog : The Log name "X" does not exist in the computer. Status Name DisplayName ------ Stopped DeviceManagemen... DeviceManagementService', "", guide);
+  test("エラーを平易な文にする", why.known && why.facts.length === 2 && why.notes.length === 1 && why.services[0] === "DeviceManagementService");
+  test("未登録のエラーは推測しない", !explainError("something odd", "", guide).known && !explainError("something odd", "", guide).facts.length);
+  const inside = (agent, svc, report, message = "", more = {}) => nodeVerdict({ agent, report, services: [{ name: "himds", status: "Running" }, { name: "DeviceManagementService", status: svc }], ...more }, message, ["himds"]);
+  test("正常と断定しない", inside("Connected", "Running", "success").text.includes("理由は、この確認では分かりません"));
+  const oldRun = { run: { ok: false, seconds: 300, endUtc: "2026-01-01T07:00:00Z" }, checkedUtc: "2026-01-01T11:00:00Z" };
+  const silent = inside("Connected", "Running", "success", "", { ...oldRun, logUtc: "2026-01-01T07:00:00Z" });
+  test("止まったログの実行記録は使わない", silent.alert.includes("更新されていません") && silent.lines.some(l => l.includes("直近の実行記録はありません")));
+  test("再インストール前の実行記録は使わない", inside("Connected", "Running", "success", "", { ...oldRun, logUtc: "2026-01-01T10:59:00Z", installedUtc: "2026-01-01T10:00:00Z" }).lines.some(l => l.includes("直近の実行記録はありません")));
+  test("エージェント切断を判定", inside("Disconnected", "Running", "success").kind === "agent");
+  test("Extension の停止を判定", inside("Connected", "Stopped", "success").kind === "extension" && nodeVerdict({ error: "x" }).kind === "unknown");
+  test("更新の失敗は判断しない", inside("Connected", "Running", "success", "Extension failed during update.").kind === "unknown");
+  test("失敗より前の成功報告は根拠にしない", inside("Connected", "Running", "success", "", { reportedUtc: "2026-01-01T00:00:00Z", run: { ok: false, seconds: 300, endUtc: "2026-01-02T00:00:00Z" } }).kind === "unknown");  const asked = aiQuestion({ publisher: "p", type: "t", nodes: [{ machine: "HOSTA", version: "1" }] }, ["HOSTA"], [], "failed on HOSTA.corp.example 10.0.0.5", new Set(["HOSTA", "corp.example"]));
+  test("AI への質問文は名前を伏せる", !/HOSTA|corp\.example|10\.0\.0\.5/.test(asked) && asked.includes("エラーの原文"));
+  const shown = plainResult("A で失敗しました: Extension failed during enable. Extension Enable command timed out.\nAt C:\\x.ps1 CategoryInfo", "", guide);
+  test("実行結果に生のエラーを出さない", shown === "A で失敗しました。t" && !plainResult("A で失敗しました: raw text", "", guide).includes("raw") && plainResult("完了: A") === "完了: A");
+  const ext = (nodes, extra = {}) => judgeExtension({ kind: "user", latest: "2.0", nodes, ...extra }, ["a", "b"]);
+  const node = (machine, version, state = "Succeeded") => ({ machine, version, state });
+  test("長いノード一覧は省略する", shortList(["a", "b", "c", "d", "e"], 3) === "a、b、c ほか 2 台" && counted(["1", "2", "1"])[0][1] === 2);
+  test("同じ最新版なら正常", ext([node("a", "2.0"), node("b", "2.0")]).state === "ok");
+  test("新しい版があっても操作はしない", ext([node("a", "1.0"), node("b", "1.0")]).action === "" && ext([node("a", "1.0"), node("b", "1.0")]).newer);
+  test("版の不一致は表示のみ", ext([node("a", "2.0"), node("b", "1.9")]).state === "watch" && ext([node("a", "2.0"), node("b", "1.9")]).action === "");
+  test("エラーは版が古くても修復", ext([node("a", "1.0", "Failed"), node("b", "1.0")], { kind: "platform" }).action === "reapply");  test("最新版のエラーは入れ直し", ext([node("a", "2.0", "Failed"), node("b", "2.0")]).action === "reinstall");
+  test("必須の Extension は入れ直さない", ext([node("a", "2.0", "Failed"), node("b", "2.0")], { kind: "platform" }).action === "reapply");
+  test("欠けているノードはインストール", ext([node("a", "2.0")]).action === "install");
+  test("版の比較は数値順", judgeExtension({ latest: "1.10.0", nodes: [node("a", "1.9.0")] }, ["a"]).newer);
+  test("仮想ディスクの並び順", ["b", "UserStorage_10", "Infrastructure_1", "A", "UserStorage_2", "ClusterPerformanceHistory"].sort(diskOrder).join() === "ClusterPerformanceHistory,Infrastructure_1,UserStorage_2,UserStorage_10,A,b");
+  test("工程の階層を画面に渡す", stepTree({ steps: [{ depth: 1, name: "A" }, { depth: 2, name: "Update OS" }] }).roots[0].children[0].name === "Update OS");
+  test("影響のある工程の前を判定", impactPhase([st("Perform update", "InProgress", [st("Update OS", ""), st("Perform combined CAU update", "")])]) === "before");
+  test("影響のある工程の実行中を判定", impactPhase([st("Update OS", "InProgress")]) === "now" && !impactSteps([st("Cluster-Aware Updating health check", "")]).length);
+  const range = [st("Post", ""), st("Update OS", "Success"), st("Perform combined CAU update", "Skipped"), st("Update cluster registration services", "InProgress"), st("Update the Solution Builder Extension (SBE)", ""), st("Update cloud management", "")];
+  test("OS の更新から SBE の更新までを影響の範囲にする", impactSteps(range).length === 4 && impactPhase(range) === "now");
+  server = {};
+  data = { updates: [{ state: "Installing" }] };
+  test("実行中は操作不可", updateBlockers("prepare", { state: "Ready" }).length > 0);
+  [data, server] = saved;
+  const masked = maskText("NODE01 10.1.2.3 11111111-2222-3333-4444-555555555555 contoso.local", new Set(["NODE01", "contoso.local"]));
+  test("報告ファイルの伏せ字", !/NODE01|10\.1|1111|contoso/.test(masked));
+  return out;
+}
+
+render();
+if (new URLSearchParams(location.search).get("selftest") === "1") {
+  const p = panel("内部テスト（合成データ）"); selfTest().forEach(([n, r]) => add(p, "p", "", r + " · " + n));
+} else {
+  fetch("/error-guide.json", { cache: "no-store" }).then(r => r.json()).then(j => { errorGuide = j; signature = ""; }).catch(() => {});
+  fetch("/rules.json", { cache: "no-store" }).then(r => r.json()).then(j => { rules = arr(j); signature = ""; }).catch(() => {}).finally(() => { poll(); setInterval(poll, 4000); });
+}
+</script>
+</body>
+</html>

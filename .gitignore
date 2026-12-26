@@ -1,0 +1,13 @@
+# files the tool writes while running (they contain cluster and tenant details)
+connection.json
+azure.json
+data/
+data-owner.txt
+history.json
+admin-records.json
+last-snapshot.json
+last-run.json
+last-errors.txt
+server.log
+extension-backup/
+azurelocal-report-*.html
