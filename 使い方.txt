@@ -1,5 +1,7 @@
 ﻿Azure Local Update Assistant - プレビュー
 
+【重要】本ツールは Microsoft の正式なツールではありません。サポートも動作の保証もありません。自己責任でご利用ください。
+
 1. 起動
 ドメイン参加の管理マシンにドメイン管理者でサインインし、フォルダー一式をコピーして
 次を実行します。
@@ -12,7 +14,7 @@ exe は、同じ場所の AzureLocalUpdateAssistant-files フォルダーにフ�
 exe を使わない場合は Start-Assistant.cmd を実行します。
 ソースからのビルドは、Go 1.22 以上で次を実行します。
     go test ./...
-    go build -trimpath -ldflags "-s -w -X main.version=v1.1.0" -o AzureLocalUpdateAssistant.exe .
+    go build -trimpath -ldflags "-s -w -X main.version=v1.1.1" -o AzureLocalUpdateAssistant.exe .
 
 初回は「接続設定」でクラスター名を入力します。起動時に指定することもできます。
 

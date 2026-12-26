@@ -160,6 +160,7 @@ func run() error {
 		return fmt.Errorf("ファイルを展開できません (%s): %w", dir, err)
 	}
 	fmt.Printf("Azure Local Update Assistant %s\n作業フォルダー: %s\n", version, dir)
+	fmt.Println("本ツールは Microsoft の正式なツールではありません。サポートも動作の保証もありません。自己責任でご利用ください。")
 	for _, name := range kept {
 		fmt.Printf("変更されているため %s はそのまま使います（新しい既定は %s.new）\n", name, name)
 	}

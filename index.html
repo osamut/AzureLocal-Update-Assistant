@@ -66,7 +66,7 @@ html[data-theme="dark"] {
   --cp-highlight: rgba(253, 142, 161, 0.12);
 }
 *{box-sizing:border-box} body{margin:0;background:var(--cp-bg);color:var(--cp-text);font:16px/1.6 "Segoe UI",Aptos,Calibri,-apple-system,BlinkMacSystemFont,sans-serif}
-header{background:var(--cp-surface);border-bottom:1px solid var(--cp-border);position:sticky;top:0;z-index:5}
+.disclaimer{text-align:center;font-size:12px;color:var(--cp-text);background:var(--cp-accent-soft);padding:3px 12px}header{background:var(--cp-surface);border-bottom:1px solid var(--cp-border);position:sticky;top:0;z-index:5}
 .bar{padding:10px 24px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
 .brand{display:flex;align-items:center;gap:12px;font-weight:700;font-size:23px;line-height:1.2;margin-right:8px}.brand .logo{display:flex;align-items:center;justify-content:center;width:46px;height:46px;border-radius:13px;background:linear-gradient(135deg,var(--cp-link),var(--cp-accent));color:#fff;box-shadow:0 3px 10px var(--cp-highlight)}.brand em{font-style:normal;color:var(--cp-accent)}.updated{position:absolute;top:6px;right:14px;font-size:12px;font-weight:600;color:var(--cp-text-muted);white-space:nowrap}.tabs{display:flex;gap:4px;flex-wrap:wrap}.spacer{flex:1}
 button{font:inherit;font-weight:600;border:1px solid var(--cp-border);background:var(--cp-surface);color:var(--cp-text);border-radius:10px;padding:6px 12px;cursor:pointer}
@@ -113,7 +113,7 @@ input[type=password],input[type=text],textarea{font:inherit;width:100%;border:1p
 <header><div class="updated">更新日 2026/12/26</div><div class="bar">
   <div class="brand"><span class="logo" aria-hidden="true"><svg viewBox="0 0 32 32" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14.500h14a4.500 4.500 0 0 0 .6-8.950 7 7 0 0 0-13.200-.8A5 5 0 0 0 9 14.500z"/><path d="M16 8v4.500M13.800 10.500l2.200 2.200 2.200-2.200"/><rect x="5" y="18" width="22" height="5" rx="1.500"/><rect x="5" y="25" width="22" height="5" rx="1.500"/><path d="M9 20.500h.01M9 27.500h.01M14 20.500h9M14 27.500h9"/></svg></span><span>Azure Local <em>Update Assistant</em></span></div>
   <nav class="tabs" id="tabs"></nav>
-</div></header>
+</div><div class="disclaimer">本ツールは Microsoft の正式なツールではありません。サポートも動作の保証もありません。自己責任でご利用ください。</div></header>
 <main><div class="status" id="status">収集サーバーに接続中...</div><div id="content"></div></main>
 <dialog id="dialog"></dialog>
 <script>

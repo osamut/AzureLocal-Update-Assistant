@@ -1,12 +1,14 @@
 # Azure Local Update Assistant
 
+> **重要**: 本ツールは Microsoft の正式なツールではありません。サポートも動作の保証もありません。自己責任でご利用ください。
+
 Azure Local のクラスター更新を、**事前チェック → ソリューション更新 → Extension の状態確認** の順に進めるための運用支援ツールです。ブラウザーの画面で、更新してよいかの判定、更新の進み具合、Azure Arc Extension のエラーを確認できます。
 
 - **exe ファイル 1 つ**で実行できます。インストールは不要です。※ 実行すると、同じ場所にプログラムと設定を保存するフォルダーを作ります。
 - 画面は、ツールを動かしている PC のブラウザー (`http://127.0.0.1:44592/`) で開きます。外部のサーバーやデータベースは使いません。
 - ノードの情報は PowerShell リモートで取得します。Azure への接続は「③ Extension の状態」だけです。
 
-> **免責**: 本ツールは個人が作成したもので、**Microsoft からのサポートはありません**。**動作の保証もありません**。利用は自己責任でお願いします。本番環境で使う前に、必ず検証環境で十分にご確認ください。
+> **免責**: 本ツールは個人が作成したもので、**Microsoft の正式な製品やツールではありません**。**Microsoft からのサポートはありません**。**動作の保証もありません**。利用は自己責任でお願いします。本番環境で使う前に、必ず検証環境で十分にご確認ください。
 
 ## 画面
 
@@ -119,7 +121,7 @@ Go 1.22 以上が必要です。
 
 ```powershell
 go test ./...
-go build -trimpath -ldflags "-s -w -X main.version=v1.1.0" -o AzureLocalUpdateAssistant.exe .
+go build -trimpath -ldflags "-s -w -X main.version=v1.1.1" -o AzureLocalUpdateAssistant.exe .
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\collector-fixtures.ps1
 ```
 
