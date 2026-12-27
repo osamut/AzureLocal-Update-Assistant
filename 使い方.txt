@@ -14,7 +14,7 @@ exe は、同じ場所の AzureLocalUpdateAssistant-files フォルダーにフ�
 exe を使わない場合は Start-Assistant.cmd を実行します。
 ソースからのビルドは、Go 1.22 以上で次を実行します。
     go test ./...
-    go build -trimpath -ldflags "-s -w -X main.version=v1.0.2" -o AzureLocalUpdateAssistant.exe .
+    go build -trimpath -ldflags "-s -w -X main.version=v1.0.3" -o AzureLocalUpdateAssistant.exe .
 
 初回は「接続設定」でクラスター名を入力します。起動時に指定することもできます。
 

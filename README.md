@@ -79,6 +79,7 @@ Azure へのサインインが必要です。
 1. 「接続設定」の「**Azure 接続設定**」で、「ノードから自動取得」を押して接続先を保存します。
 2. 同じ場所で、ブラウザーまたはデバイス コードでサインインします。サインインはツールを終了すると消えます。
 3. 「③ Extension の状態」を開きます。
+   - **一番上の枠**: クラスター名、状態ごとの件数、右側にノードの一覧 (エラーがあるノードと Extension 名。5 台以上は正常なノードを詰めて表示)
    - **エラーの対応**: エラーがある Extension だけに、修復の操作が表示されます。エラーの記録から分かることと、ノードの今の状態を確認できます。
    - **バージョンと更新状況**: 全 Extension の版、公開中の版、自動アップグレードの設定、状態の一覧です。
    - 画面の下: クラスター API (Azure Portal の表示) と、ノードの API から取得した情報の比較です。
@@ -133,7 +134,7 @@ Go 1.22 以上が必要です。
 
 ```powershell
 go test ./...
-go build -trimpath -ldflags "-s -w -X main.version=v1.0.2" -o AzureLocalUpdateAssistant.exe .
+go build -trimpath -ldflags "-s -w -X main.version=v1.0.3" -o AzureLocalUpdateAssistant.exe .
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\collector-fixtures.ps1
 ```
 
