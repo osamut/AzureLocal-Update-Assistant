@@ -129,7 +129,10 @@ function Invoke-Collection {
     $entry = [ordered]@{ command = $Command; collectedAtUtc = $null; status = 'failed' }
     $provenance[$Section] = $entry
     try {
-        $items = @(& $Action)
+        for ($try = 1; ; $try++) {
+            try { $items = @(& $Action); break }
+            catch { if ($try -ge 8 -or "$($_.Exception.Message)" -notmatch 'already in progress') { throw }; Start-Sleep -Seconds 4 }
+        }
         $entry.status = 'succeeded'
         return ,$items
     } catch {
@@ -354,11 +357,15 @@ try {
             $results = @(foreach ($kind in 'CheckCloudHealth', 'EnvironmentChecker') {
                 $path = Join-Path $latest.DirectoryName ($latest.Name -replace 'EnvironmentChecker', $kind)
                 if (-not (Test-Path -LiteralPath $path)) { continue }
-                $data = Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json
-                foreach ($i in $data) {
+                $hash = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash
+                $data = @((Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json) | ForEach-Object { $_ })
+                if ((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne $hash) { throw "Health check file changed while reading: $path" }
+                for ($index = 0; $index -lt $data.Count; $index++) {
+                    $i = $data[$index]
                     $failed = "$($i.Status)" -notmatch '^(SUCCESS|0)$'
                     $detail = if ($failed) { $text = "$($i.Description) $($i.AdditionalData.Detail) $($i.AdditionalData.ExceptionMessage)"; Protect-Text $text.Substring(0, [Math]::Min(600, $text.Length)) } else { '' }
-                    [ordered]@{ kind = $kind; title = "$($i.Title)"; status = "$($i.Status)"; severity = "$($i.Severity)"; target = "$($i.TargetResourceName)"; node = "$($i.AdditionalData.Source)"; detail = $detail }
+                    [ordered]@{ kind = $kind; title = "$($i.Title)"; status = "$($i.Status)"; severity = "$($i.Severity)"; target = "$($i.TargetResourceName)"; node = "$($i.AdditionalData.Source)"; detail = $detail
+                        fileName = [IO.Path]::GetFileName($path); fileHash = $hash; itemIndex = $index }
                 }
             })
             $snapshot['checkFiles'] = [ordered]@{ scope = $latest.Directory.Name; finishedUtc = $latest.LastWriteTimeUtc.ToString('o'); results = $results }

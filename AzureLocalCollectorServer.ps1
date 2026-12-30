@@ -109,12 +109,23 @@ if (Test-Path -LiteralPath $cachePath) {
 }
 
 function Start-Collection {
-    if ($state.job -or $conn.needPassword -or -not @($Nodes).Count) { return }
+    if ($state.job -or $tasks.update.job -or $conn.needPassword -or -not @($Nodes).Count) { return }
     $state.started = [datetime]::UtcNow
     $text = [IO.File]::ReadAllText($collectorPath)
     $state.job = [powershell]::Create().AddScript($worker.ToString()).AddArgument($Nodes).AddArgument($Credential).AddArgument($text).AddArgument($state.validators).AddArgument($TestCollector)
     $state.handle = $state.job.BeginInvoke()
     Write-Log 'Collection started.'
+}
+
+function Restore-Unread($Snapshot, $PreviousJson) {
+    $failed = @($Snapshot.errors | ForEach-Object { "$($_.section)" })
+    if (-not $PreviousJson -or -not @($failed | Where-Object { $_ -in 'updates', 'environment' })) { return }
+    $previous = $PreviousJson | ConvertFrom-Json
+    if ($failed -contains 'updates' -and @($previous.updates).Count) {
+        $Snapshot | Add-Member -NotePropertyName updates -NotePropertyValue @($previous.updates) -Force
+        $Snapshot | Add-Member -NotePropertyName updatesStale -NotePropertyValue $true -Force
+    }
+    if ($failed -contains 'environment' -and $previous.environment) { $Snapshot | Add-Member -NotePropertyName environment -NotePropertyValue $previous.environment -Force }
 }
 
 function Complete-Collection {
@@ -124,6 +135,7 @@ function Complete-Collection {
         if ($result.Count -eq 0) { throw 'Collector returned no data.' }
         $snapshot = $result[0]
         if (@($snapshot.validators).Count -gt 0) { $state.validators = @($snapshot.validators) }
+        Restore-Unread $snapshot $state.json
         $merged = @(Add-History $snapshot.failureHistory)
         $snapshot | Add-Member -NotePropertyName failureHistory -NotePropertyValue $merged -Force
         $state.json = ConvertTo-Json -InputObject $snapshot -Depth 20 -Compress
@@ -179,7 +191,7 @@ $precheckWorker = {
 $pre = @{ job = $null; handle = $null; started = $null; completed = $null; result = $null; error = $null }
 
 function Start-Precheck {
-    if ($pre.job -or $tasks.override.job -or $conn.needPassword) { return $false }
+    if ($pre.job -or $tasks.override.job -or $tasks.datawrite.job -or $conn.needPassword) { return $false }
     $pre.started = [datetime]::UtcNow; $pre.completed = $null; $pre.result = $null; $pre.error = $null
     $pre.job = [powershell]::Create().AddScript($precheckWorker.ToString()).AddArgument($Nodes).AddArgument($Credential).AddArgument($TestPrecheck)
     $pre.handle = $pre.job.BeginInvoke()
@@ -241,7 +253,7 @@ function Get-StatusJson {
         hasSnapshot = [bool]$state.json
         lastError = $state.lastError
         refreshSeconds = $RefreshSeconds
-        tasks = [ordered]@{ recheck = (Get-TaskState 'recheck'); update = (Get-TaskState 'update'); live = (Get-TaskState 'live'); progress = (Get-TaskState 'progress'); override = (Get-TaskState 'override'); run = (Get-TaskState 'run'); recover = (Get-TaskState 'recover'); resumenode = (Get-TaskState 'resumenode') }
+        tasks = [ordered]@{ recheck = (Get-TaskState 'recheck'); update = (Get-TaskState 'update'); live = (Get-TaskState 'live'); progress = (Get-TaskState 'progress'); override = (Get-TaskState 'override'); datawrite = (Get-TaskState 'datawrite'); run = (Get-TaskState 'run'); recover = (Get-TaskState 'recover'); resumenode = (Get-TaskState 'resumenode') }
         rechecks = @($rechecks.Values)
         records = @($records)
         precheck = [ordered]@{
@@ -323,7 +335,7 @@ try {
                         $reader.Dispose()
                         $code = 202
                         if ($context.Request.Url.AbsolutePath -eq '/api/record') {
-                            Add-Record ([pscustomobject]@{ type = 'ack'; atUtc = [datetime]::UtcNow.ToString('o'); id = "$($body.id)"; what = "$($body.what)"; ok = $true; detail = "$($body.note)" })
+                            if (-not (Approve-Warning $body)) { $code = 409 }
                         } elseif (-not (Start-Task "$($body.task)" $body)) { $code = 409 }
                         Send-Response $context $code 'application/json; charset=utf-8' ($utf8.GetBytes((Get-StatusJson)))
                     } else { $context.Response.StatusCode = 405 }
@@ -342,7 +354,8 @@ try {
                 default { $context.Response.StatusCode = 404 }
             }
         } catch {
-            Write-Log "Request error: $($_.Exception.Message)"
+            if ($_.Exception.GetBaseException() -isnot [System.Net.HttpListenerException]) { Write-Log "Request error: $($_.Exception.Message)" }
+            try { Send-Response $context 400 'application/json; charset=utf-8' ($utf8.GetBytes((ConvertTo-Json -Compress @{ error = $_.Exception.Message }))) } catch {} # the response was already sent or the browser is gone
         } finally {
             # A browser that already disconnected must not take the server down.
             try { $context.Response.Close() } catch { Write-Log "Response close ignored: $($_.Exception.Message)" }

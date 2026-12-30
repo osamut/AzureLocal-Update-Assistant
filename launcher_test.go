@@ -40,7 +40,7 @@ func TestCommand(t *testing.T) {
 }
 
 func TestEmbeddedFiles(t *testing.T) {
-	for _, name := range []string{"Start-AzureLocalUpdateAssistant.ps1", "AzureLocalCollectorServer.ps1", "index.html", "rules.json", "error-guide.json", "使い方.txt"} {
+	for _, name := range []string{"Start-AzureLocalUpdateAssistant.ps1", "AzureLocalCollectorServer.ps1", "AzureLocalDataUpdate.ps1", "AzureLocalMoreProbes.ps1", "index.html", "rules.json", "error-guide.json", "使い方.txt"} {
 		if _, err := content.ReadFile(name); err != nil {
 			t.Error(name, err)
 		}

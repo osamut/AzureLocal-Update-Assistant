@@ -1,6 +1,9 @@
 ﻿# Background tasks used by AzureLocalCollectorServer.ps1: individual re-check, live view and update actions.
 # Every task runs in its own runspace so the web page stays responsive.
 
+. (Join-Path $PSScriptRoot 'AzureLocalDataUpdate.ps1')
+. (Join-Path $PSScriptRoot 'AzureLocalMoreProbes.ps1')
+
 # Read-only: how far the running official health check has got, compared with the previous run.
 $progressScript = {
     $ErrorActionPreference = 'Stop'
@@ -140,11 +143,13 @@ $overrideScript = {
         # newest first, so that stacked rewrites unwind to the original
         foreach ($m in $sets) {
             $manifest = Get-Content -LiteralPath $m.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
-            foreach ($entry in @($manifest.files)) {
-                if ((Test-Path -LiteralPath $entry.path) -and (Get-FileHash -LiteralPath $entry.path).Hash -eq $entry.hashAfter) { Copy-Item -LiteralPath $entry.backup -Destination $entry.path -Force; $count++ }
-            }
+            $entries = @($manifest.files)
+            $conflict = @($entries | Where-Object { -not (Test-Path -LiteralPath $_.path) -or -not (Test-Path -LiteralPath $_.backup) -or (Get-FileHash -LiteralPath $_.path).Hash -ne $_.hashAfter })
+            if ($conflict.Count) { continue }
+            foreach ($entry in $entries) { Copy-Item -LiteralPath $entry.backup -Destination $entry.path -Force; $count++ }
             Rename-Item -LiteralPath $m.FullName -NewName 'manifest.restored.json'
         }
+        if (-not $count) { throw '結果ファイルが変更されているため、バックアップを自動では戻せません。バックアップは保持されています' }
     }
     if ($Restart) {
         $group = 'Azure Stack HCI Update Service Cluster Group'
@@ -156,7 +161,7 @@ $overrideScript = {
     [pscustomobject]@{ action = $Action; count = $count; before = $before; after = $after; restarted = [bool]$Restart }
 }
 $taskWorker = {
-    param($Name, $Arguments, $Nodes, $Credential, $TestTasks, $ProgressText, $OverrideText)
+    param($Name, $Arguments, $Nodes, $Credential, $TestTasks, $ProgressText, $OverrideText, $DataUpdateText, $MoreProbeText)
     $ErrorActionPreference = 'Stop'
     $ProgressPreference = 'SilentlyContinue'
     if ($TestTasks) { return (& $TestTasks $Name $Arguments) }
@@ -170,6 +175,13 @@ $taskWorker = {
         $problems = @()
         foreach ($node in $Nodes) { try { return (Open-Node $node) } catch { $problems += "${node}: $($_.Exception.Message)" } }
         throw ($problems -join ' / ')
+    }
+
+    if ($Name -eq 'datawrite') {
+        $session = Open-AnyNode
+        try {
+            return (Invoke-Command -Session $session -ScriptBlock ([scriptblock]::Create($DataUpdateText)) -ArgumentList @($Arguments.selections), "$($Arguments.note)", $null, ([bool]$Arguments.restartService) | Select-Object count, restarted, restartError)
+        } finally { Remove-PSSession $session -ErrorAction SilentlyContinue }
     }
 
     if ($Name -eq 'recheck') {
@@ -226,16 +238,23 @@ $taskWorker = {
             } catch { Row $false "確認できませんでした: $($_.Exception.Message)" }
         }
         $rows = @(); $problems = @(); $reached = 0
-        foreach ($node in $Nodes) {
+        # A record of one node is re-checked on that node only. Checks that compare nodes always need all of them.
+        $compare = 'memory', 'x-cauplugin-same', 'x-causcript-same', 'x-wusource', 'x-vlan', 'x-nic', 'x-nicdriver', 'x-modules', 'x-components'
+        $only = if ("$($Arguments.probe)" -notin $compare) { ("$($Arguments.node)" -split '\.')[0] } else { '' }
+        $targets = @($Nodes | Where-Object { $only -and ("$_" -split '\.')[0] -eq $only })
+        if (-not $targets) { $targets = @($Nodes) }
+        foreach ($node in $targets) {
             $session = $null
             try {
                 $session = Open-Node $node
-                $rows += @(Invoke-Command -Session $session -ScriptBlock $probe -ArgumentList $Arguments.probe, @($Arguments.urls) | Select-Object node, ok, detail, total, free)
+                if ("$($Arguments.probe)" -like 'x-*') { $rows += @(Invoke-Command -Session $session -ScriptBlock ([scriptblock]::Create($MoreProbeText)) -ArgumentList $Arguments.probe, @($Arguments.titles) | Select-Object node, ok, detail, total, free, unknown, value, warn) }
+                else { $rows += @(Invoke-Command -Session $session -ScriptBlock $probe -ArgumentList $Arguments.probe, @($Arguments.urls) | Select-Object node, ok, detail, total, free) }
                 $reached++
             } catch { $problems += "${node}: $($_.Exception.Message)" }
             finally { if ($session) { Remove-PSSession $session -ErrorAction SilentlyContinue } }
         }
         if (-not $reached) { throw ($problems -join ' / ') }
+        if ($only -and @($rows | Where-Object { $_.node -eq $only })) { $rows = @($rows | Where-Object { $_.node -eq $only }) }
         if ($Arguments.probe -eq 'memory') {
             # Same idea as the official check, but applied to any node count (the official one always passes below 3 nodes).
             $sum = ($rows | Measure-Object -Property free -Sum).Sum
@@ -247,7 +266,10 @@ $taskWorker = {
                 }
             }
         }
-        return [pscustomobject]@{ rows = $rows; complete = ($reached -eq @($Nodes).Count); problems = $problems }
+        # values that must be identical on every node
+        $values = @($rows | Where-Object { $_.value } | ForEach-Object { $_.value } | Sort-Object -Unique)
+        if ($values.Count -gt 1) { foreach ($row in @($rows | Where-Object { $_.value -and -not $_.unknown })) { $row.ok = $false; $row.detail = "ノード間で内容が違います。$($row.detail)" } }
+        return [pscustomobject]@{ rows = $rows; complete = ($reached -eq $targets.Count); problems = $problems }
     }
 
     if ($Name -eq 'live') {
@@ -403,9 +425,16 @@ $taskWorker = {
                 param($Action, $Id, $Version, $IgnoreWarnings)
                 $ErrorActionPreference = 'Stop'
                 $active = 'InProgress|Installing|Preparing$|Downloading|HealthChecking'
-                $environment = Get-SolutionUpdateEnvironment
+                # The update service takes one request per client at a time; wait while another one is being served.
+                function Invoke-Service($Block) {
+                    for ($try = 1; ; $try++) {
+                        try { return (& $Block) }
+                        catch { if ($try -ge 36 -or "$($_.Exception.Message)" -notmatch 'already in progress') { throw }; Start-Sleep -Seconds 5 }
+                    }
+                }
+                $environment = Invoke-Service { Get-SolutionUpdateEnvironment }
                 if ("$($environment.State) $($environment.HealthState)" -match 'PreparationInProgress|UpdateInProgress|InProgress') { throw "開始しません: 環境で処理が実行中です ($($environment.State) / $($environment.HealthState))" }
-                $all = @(Get-SolutionUpdate)
+                $all = @(Invoke-Service { Get-SolutionUpdate })
                 # exact states: "NotApplicableBecauseAnotherUpdateIsInProgress" is not a running update
                 $busy = @($all | Where-Object { "$($_.State)" -match '^(Installing|Preparing|Downloading|HealthChecking)$' })
                 if ($busy) { throw "開始しません: 別の更新が実行中です ($($busy[0].DisplayName): $($busy[0].State))" }
@@ -421,7 +450,17 @@ $taskWorker = {
                 $options = @{}
                 if ($Action -eq 'prepare') { $options.PrepareOnly = $true }
                 if ($IgnoreWarnings) { $options.IgnoreWarnings = $true }
-                $run = $update[0] | Start-SolutionUpdate @options
+                for ($try = 1; ; $try++) {
+                    try { $run = $update[0] | Start-SolutionUpdate @options; break }
+                    catch {
+                        if ($try -ge 36 -or "$($_.Exception.Message)" -notmatch 'already in progress') { throw }
+                        Start-Sleep -Seconds 5
+                        # never start twice: if the earlier request did get through, stop here
+                        $now = @(Invoke-Service { Get-SolutionUpdate } | Where-Object { "$($_.ResourceId)" -eq $Id })
+                        if ($Action -ne 'prepare' -and "$($now.State)" -match '^(Installing|Preparing|Downloading|HealthChecking)$') { $run = 'started'; break }
+                        if ($Action -eq 'prepare' -and "$($now.State)" -match '^(Preparing|Downloading|HealthChecking)$') { $run = 'started'; break }
+                    }
+                }
                 [pscustomobject]@{ action = $Action; version = $Version; run = "$run" }
             } | Select-Object action, version, run)
         } finally { Remove-PSSession $session -ErrorAction SilentlyContinue }
@@ -430,7 +469,7 @@ $taskWorker = {
 }
 
 $tasks = @{}
-foreach ($name in 'recheck', 'live', 'update', 'progress', 'override', 'run', 'recover', 'resumenode') { $tasks[$name] = @{ job = $null; handle = $null; args = $null; started = $null; completed = $null; result = $null; error = $null } }
+foreach ($name in 'recheck', 'live', 'update', 'progress', 'override', 'datawrite', 'run', 'recover', 'resumenode') { $tasks[$name] = @{ job = $null; handle = $null; args = $null; started = $null; completed = $null; result = $null; error = $null } }
 $rechecks = @{}
 $recordsPath = Join-Path $PSScriptRoot 'admin-records.json'
 $records = @()
@@ -441,11 +480,35 @@ function Add-Record($Record) {
     try { Set-Content -LiteralPath $recordsPath -Value (ConvertTo-Json -InputObject @($script:records) -Depth 5) -Encoding UTF8 } catch { Write-Log "Records not saved: $($_.Exception.Message)" }
 }
 
+# Turns a warning-level re-check result into OK, only after the administrator confirmed it.
+function Approve-Warning($Body) {
+    $entry = $rechecks["$($Body.id)"]
+    if (-not $Body.confirmed -or -not $entry -or -not $entry.warn) { return $false }
+    $entry.ok = $true; $entry.warn = $false; $entry.accepted = $true
+    Add-Record ([pscustomobject]@{ type = 'ack'; atUtc = [datetime]::UtcNow.ToString('o'); id = $entry.id; what = $entry.what; ok = $true; detail = '容量のひっ迫（80% 以下）を理解して OK に変更' })
+    return $true
+}
+
 function Start-Task($Name, $Arguments) {
     $task = $tasks[$Name]
     if (-not $task -or $task.job -or $conn.needPassword) { return $false }
-    if ($Name -in 'update', 'override' -and ($pre.job -or $tasks.update.job -or $tasks.override.job)) { return $false }
-    if ($Name -eq 'resumenode' -and ($pre.job -or $tasks.update.job -or $tasks.override.job)) { return $false }
+    # do not compete with our own start request for the update service
+    if ($Name -in 'run', 'progress' -and $tasks.update.job) { return $false }
+    if ($Name -in 'update', 'override', 'datawrite' -and ($pre.job -or $tasks.update.job -or $tasks.override.job -or $tasks.datawrite.job)) { return $false }
+    if ($Name -eq 'resumenode' -and ($pre.job -or $tasks.update.job -or $tasks.override.job -or $tasks.datawrite.job)) { return $false }
+    if ($Name -eq 'datawrite') {
+        # the browser only names the records; their content comes from the server's own snapshot
+        if (-not $Arguments.confirmed) { throw '警告の確認が必要です' }
+        if (-not $state.json) { throw 'チェック結果を取得してから実行してください' }
+        $snapshot = $state.json | ConvertFrom-Json
+        $selections = @(foreach ($wanted in @($Arguments.items)) {
+            $found = @($snapshot.checkFiles.results | Where-Object { "$($_.fileHash)" -eq "$($wanted.fileHash)" -and "$($_.fileName)" -ceq "$($wanted.fileName)" -and "$($_.itemIndex)" -eq "$($wanted.itemIndex)" })
+            if ($found.Count -ne 1) { throw '対象の記録を特定できません。情報を読み直してください' }
+            [pscustomobject]@{ scope = "$($snapshot.checkFiles.scope)"; fileName = "$($found[0].fileName)"; fileHash = "$($found[0].fileHash)"; itemIndex = $found[0].itemIndex; title = "$($found[0].title)"; target = "$($found[0].target)" }
+        })
+        if (-not $selections) { throw '書き換える記録を選んでください' }
+        $Arguments = [pscustomobject]@{ what = "$($Arguments.what)"; selections = $selections; note = "$($Arguments.note)".Trim(); restartService = [bool]$Arguments.restartService }
+    }
     if ($Name -eq 'override') {
         # the server decides what qualifies, from its own re-check results (not from the browser)
         $list = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'rules.json') -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -457,7 +520,7 @@ function Start-Task($Name, $Arguments) {
     if ($Name -eq 'run') { $Arguments = [pscustomobject]@{ version = "$((Get-StartedUpdate).what)" } }
     $task.args = $Arguments; $task.started = [datetime]::UtcNow; $task.completed = $null; $task.error = $null
     if ($Name -notin 'live', 'progress', 'run') { $task.result = $null }
-    $task.job = [powershell]::Create().AddScript($taskWorker.ToString()).AddArgument($Name).AddArgument($Arguments).AddArgument($Nodes).AddArgument($Credential).AddArgument($TestTasks).AddArgument($progressScript.ToString()).AddArgument($overrideScript.ToString())
+    $task.job = [powershell]::Create().AddScript($taskWorker.ToString()).AddArgument($Name).AddArgument($Arguments).AddArgument($Nodes).AddArgument($Credential).AddArgument($TestTasks).AddArgument($progressScript.ToString()).AddArgument($overrideScript.ToString()).AddArgument($dataUpdateScript.ToString()).AddArgument($moreProbeScript.ToString())
     $task.handle = $task.job.BeginInvoke()
     if ($Name -notin 'live', 'progress', 'run') { Write-Log "Task $Name started." }
     return $true
@@ -474,17 +537,21 @@ function Complete-Tasks {
             if ($name -eq 'run') { try { ConvertTo-Json -InputObject $task.result -Depth 6 -Compress | Set-Content -LiteralPath $runPath -Encoding UTF8 } catch { Write-Log "Run cache not saved: $($_.Exception.Message)" } }            if ($name -eq 'recheck') {
                 $rows = @($task.result.rows)
                 $ok = $task.result.complete -and $rows.Count -gt 0 -and -not @($rows | Where-Object { -not $_.ok })
-                $entry = [pscustomobject]@{ id = "$($task.args.id)"; what = "$($task.args.what)"; atUtc = [datetime]::UtcNow.ToString('o'); ok = [bool]$ok; complete = $task.result.complete; rows = $rows; urls = @($task.args.urls) }
+                $unknown = -not $ok -and @($rows | Where-Object { $_.unknown }).Count -gt 0 -and -not @($rows | Where-Object { -not $_.ok -and -not $_.unknown })
+                $warn = -not $ok -and $task.result.complete -and @($rows | Where-Object { $_.warn }).Count -gt 0 -and -not @($rows | Where-Object { -not $_.ok -and -not $_.warn })
+                $entry = [pscustomobject]@{ warn = [bool]$warn; accepted = $false; id = "$($task.args.id)"; what = "$($task.args.what)"; atUtc = [datetime]::UtcNow.ToString('o'); ok = [bool]$ok; unknown = [bool]$unknown; complete = $task.result.complete; rows = $rows; urls = @($task.args.urls) }
                 $rechecks[$entry.id] = $entry
                 Add-Record ([pscustomobject]@{ type = 'recheck'; atUtc = $entry.atUtc; id = $entry.id; what = $entry.what; ok = $entry.ok; detail = (@($rows | Where-Object { -not $_.ok } | ForEach-Object { "$($_.node): $($_.detail)" }) -join ' | ') })
             }
             if ($name -eq 'override') { Add-Record ([pscustomobject]@{ type = 'override'; atUtc = [datetime]::UtcNow.ToString('o'); id = "$($task.args.action)"; what = "$($task.args.version)"; ok = $true; detail = "$($task.result.count) 件 / 前: $($task.result.before) / 後: $($task.result.after)" }) }
+            if ($name -eq 'datawrite') { Add-Record ([pscustomobject]@{ type = 'override'; atUtc = [datetime]::UtcNow.ToString('o'); id = 'data'; what = "$($task.args.what)"; keys = @($task.args.selections | ForEach-Object { "$($_.scope)|$($_.fileName)|$($_.itemIndex)" }); ok = $true; detail = "$($task.result.count) 件を書き換え。メモ: $($task.args.note) $($task.result.restartError)" }) }
             if ($name -eq 'resumenode') { Add-Record ([pscustomobject]@{ type = 'recover'; atUtc = [datetime]::UtcNow.ToString('o'); id = 'resumenode'; what = "$($task.args.node)"; ok = $true; detail = "$($task.result.detail)" }) }
             if ($name -eq 'update') { Add-Record ([pscustomobject]@{ type = 'update'; atUtc = [datetime]::UtcNow.ToString('o'); id = "$($task.args.action)"; what = "$($task.args.version)"; ok = $true; detail = "$($task.result.run)" }) }
         } catch {
             $task.error = $_.Exception.GetBaseException().Message
             Write-Log "Task $name failed: $($task.error)"
             if ($name -eq 'override') { Add-Record ([pscustomobject]@{ type = 'override'; atUtc = [datetime]::UtcNow.ToString('o'); id = "$($task.args.action)"; what = "$($task.args.version)"; ok = $false; detail = $task.error }) }
+            if ($name -eq 'datawrite') { Add-Record ([pscustomobject]@{ type = 'override'; atUtc = [datetime]::UtcNow.ToString('o'); id = 'data'; what = "$($task.args.what)"; ok = $false; detail = $task.error }) }
             if ($name -eq 'resumenode') { Add-Record ([pscustomobject]@{ type = 'recover'; atUtc = [datetime]::UtcNow.ToString('o'); id = 'resumenode'; what = "$($task.args.node)"; ok = $false; detail = $task.error }) }
             if ($name -eq 'update') { Add-Record ([pscustomobject]@{ type = 'update'; atUtc = [datetime]::UtcNow.ToString('o'); id = "$($task.args.action)"; what = "$($task.args.version)"; ok = $false; detail = $task.error }) }
         } finally {
@@ -492,7 +559,7 @@ function Complete-Tasks {
             $task.job.Dispose(); $task.job = $null
             if ($name -eq 'update' -and -not $task.error) { [void](Start-Task 'run' $null); [void](Start-Task 'live' $null) }
             if ($name -eq 'resumenode') { [void](Start-Task 'recover' $null); [void](Start-Task 'live' $null) }
-            if ($name -eq 'override' -or ($name -eq 'update' -and -not $task.error)) { Start-Collection }
+            if ($name -in 'override', 'datawrite' -or ($name -eq 'update' -and -not $task.error)) { Start-Collection }
         }
     }
 }

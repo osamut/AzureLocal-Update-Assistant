@@ -105,7 +105,7 @@ function Start-Connect($Body) {
     $entered = [string[]]@("$($Body.nodes)" -split '[,;\s]+' | Where-Object { $_ })
     $user = "$($Body.user)".Trim()
     if (-not $entered -or $entered.Count -gt 16 -or @($entered | Where-Object { $_ -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]*$' })) { $conn.error = 'クラスター名を確認してください（英数字、ハイフン、ピリオド）'; return $false }
-    if ($tasks.update.job -or $tasks.override.job -or $tasks.recheck.job -or $pre.job) { $conn.error = 'このツールの処理が実行中です。終わってから切り替えてください'; return $false }
+    if ($tasks.update.job -or $tasks.override.job -or $tasks.datawrite.job -or $tasks.recheck.job -or $pre.job) { $conn.error = 'このツールの処理が実行中です。終わってから切り替えてください'; return $false }
     $credential = $null
     if ($Body.mode -eq 'user') {
         if (-not $user -or -not "$($Body.password)") { $conn.error = 'ユーザー名とパスワードを入力してください'; return $false }

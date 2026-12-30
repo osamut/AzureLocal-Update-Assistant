@@ -7,6 +7,8 @@ function New-CollectorFixtureOutput {
     return $path
 }
 $global:collectorEmpty = $false
+$global:collectorBusy = 1
+function Start-Sleep { param($Seconds) }
 $global:collectorRunFailure = $false
 $global:collectorNoRuns = $false
 $global:collectorLcmAvailable = $false
@@ -29,6 +31,7 @@ function Get-SolutionUpdateEnvironment {
 }
 function Get-SolutionUpdate {
     [CmdletBinding()] param()
+    if ($global:collectorBusy -gt 0) { $global:collectorBusy--; throw 'A request for this resource from this client is already in progress.' }
     if ($global:collectorEmpty) { return }
     [pscustomobject]@{
         Name = 'update-one'; Id = '/update/one'; DisplayName = 'Update One'; Version = '1.2'
